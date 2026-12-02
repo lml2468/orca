@@ -57,6 +57,7 @@ import { developerPermissionsApi } from './api/desktop-permissions/developer-per
 import { computerUsePermissionsApi } from './api/desktop-permissions/computer-use-permissions-bridge'
 import { shellApi } from './api/terminal/shell-bridge'
 import { botChangesApi } from './api/bot-changes-bridge'
+import { octoConnectorApi } from './api/octo-connector-bridge'
 import { googleSetupApi } from './api/google-setup-bridge'
 import { slackHandOffApi } from './api/slack-hand-off-bridge'
 import { avatarGenerationApi } from './api/avatar-generation-bridge'
@@ -175,6 +176,7 @@ const api = {
   shell: shellApi,
   botChanges: botChangesApi,
   googleSetup: googleSetupApi,
+  octoConnector: octoConnectorApi,
   slackHandOff: slackHandOffApi,
   avatarGeneration: avatarGenerationApi,
   skills: skillsApi,

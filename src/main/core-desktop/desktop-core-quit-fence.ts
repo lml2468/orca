@@ -1,3 +1,4 @@
+import { fenceDesktopOctoConnector } from '../startup/cloud-startup/main-process-octo-startup'
 import type { DesktopCore } from './desktop-core'
 import { awaitPackedRefsLockRelease } from '../git/refs/maintenance/local-repo-ref-maintenance'
 import { cancelHistoryGc } from '../pty/history/terminal-history-gc'
@@ -8,6 +9,7 @@ import { flushUnsavedCloudSessions } from '../orca-profiles/cloud-session/profil
 export function fenceDesktopCore(core: DesktopCore, releaseAgentAwake: () => void): void {
   flushUnsavedCloudSessions()
   fenceMainProcessCloudOnQuit()
+  fenceDesktopOctoConnector()
   core.runtimeRpc?.setMobileRelayPairingProvider(null)
   core.uninstallHookStatusRepublish?.()
   core.uninstallHookStatusRepublish = null

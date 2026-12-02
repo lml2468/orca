@@ -1,7 +1,7 @@
 import type { NativeChatAgent } from '../agent-launch/permissions/agent-chat-permission-support'
 
 /** Where a connector conversation comes from. */
-export const CONNECTOR_SOURCES = ['slack', 'github', 'linear', 'discord'] as const
+export const CONNECTOR_SOURCES = ['slack', 'github', 'linear', 'discord', 'octo'] as const
 export type ConnectorSource = (typeof CONNECTOR_SOURCES)[number]
 
 /** How agent-facing text names where a conversation comes from. */
@@ -9,7 +9,8 @@ export const CONNECTOR_SOURCE_NAMES: Record<ConnectorSource, string> = {
   slack: 'Slack',
   github: 'GitHub',
   linear: 'Linear',
-  discord: 'Discord'
+  discord: 'Discord',
+  octo: 'Octo'
 }
 
 /** Where a conversation's replies land, as a bot reads it: "the Slack thread in #orca", "ENG-42 on Linear". */
@@ -17,6 +18,9 @@ export function conversationPlaceText(link: { source: ConnectorSource; place?: s
   const source = CONNECTOR_SOURCE_NAMES[link.source]
   if (!link.place) {
     return `the ${source} conversation that woke you`
+  }
+  if (link.source === 'octo') {
+    return `${link.place} on Octo`
   }
   return link.source === 'slack' || link.source === 'discord'
     ? `the ${source} thread in ${link.place}`

@@ -5,13 +5,8 @@ import type {
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import { nameLinkedPlace } from './external-conversation-place'
 import { isBotAgent } from '../../shared/bot-types'
-import {
-  type ConversationChatHost,
-  chatTurnFacts,
-  watchChatNews
-} from './external-conversation-chat'
+import { type ConversationChatHost, chatTurnFacts } from './external-conversation-chat'
 import { answerConversation } from './external-conversation-answer'
-import { chatPromptFacts } from './external-conversation-chat-prompts'
 import { botChatFor } from './external-conversation-bots'
 import {
   ChatDeliveries,
@@ -22,13 +17,11 @@ import { cancelConversation } from './external-conversation-cancel'
 import { resumeRefusal } from './external-conversation-resume'
 import { ConversationChain, type QueuedWork } from './external-conversation-chain'
 import { GoneChats } from './external-conversation-gone-chats'
-import { ConversationEvents, type ConversationWatchListener } from './external-conversation-events'
+import type { ConversationEvents, ConversationWatchListener } from './external-conversation-events'
 import { conversationOwnsTurn } from './external-conversation-chat-turns'
-import { conversationWorkerActivities } from './external-conversation-workers'
-import { chatPromptReads } from './external-conversation-prompt-standing'
 import type { DeliveryReceipts } from './external-conversation-delivery-receipts'
 import {
-  HOST_CLOCK,
+  watchConversationEvents,
   type ExternalConversationHost,
   type ExternalConversationSeamDeps
 } from './external-conversation-host'
@@ -66,6 +59,7 @@ export class ExternalConversationSeam {
   /** Built by the first watcher, so an unwatched seam subscribes to nothing. */
   private events: ConversationEvents | null = null
   private readonly releaseRemovals: () => void
+  private readonly localWatches = new Set<() => void>()
   /** Links whose chat was deleted: dropped, and the cloud told the thread is free. */
   readonly goneChats: GoneChats
 
@@ -84,6 +78,7 @@ export class ExternalConversationSeam {
 
   dispose(reason: 'connectors_disabled'): void {
     this.releaseRemovals()
+    this.localWatches.clear()
     this.resetAccount()
     this.chatDeliveries.stopFollowing()
     this.abort.abort(reason)
@@ -93,6 +88,7 @@ export class ExternalConversationSeam {
   resetAccount(): void {
     this.events?.reset()
     this.chatDeliveries.clear()
+    this.localWatches.forEach((watch) => watch())
   }
 
   answer(
@@ -155,32 +151,29 @@ export class ExternalConversationSeam {
     return this.events?.replyTarget(paneKey) ?? null
   }
 
+  watchLocal(host: ExternalConversationHost, listener: ConversationWatchListener): () => void {
+    let release = this.watch(host, listener)
+    const restart = () => {
+      release = this.watch(host, listener)
+    }
+    this.localWatches.add(restart)
+    return () => {
+      this.localWatches.delete(restart)
+      release()
+    }
+  }
+
   /** A snapshot of every linked conversation first, then its events; returns the release. */
   watch(host: ExternalConversationHost, listener: ConversationWatchListener): () => void {
     if (this.abort.signal.aborted) {
       throw new Error('connectors_disabled')
     }
-    this.events ??= new ConversationEvents({
-      store: this.deps.store,
-      readHookRow: this.deps.readHookRow,
-      onAgentPaneChange: this.deps.onAgentPaneChange,
-      ...chatPromptReads(host.chat),
-      onChatNews: (listener) => (host.chat ? watchChatNews(host.chat, listener) : () => {}),
-      onWatchDisposed: () => this.chatDeliveries.followUnwatched(host.chat),
-      chatTurnOrigin: (sessionId, turnAt) => this.chatDeliveries.origin(sessionId, turnAt),
-      ...(this.deps.actsForOf ? { actsForOf: this.deps.actsForOf } : {}),
-      chatTurnDelivered: this.turnFacts(host.chat).delivered,
-      runningTurnReported: this.turnFacts(host.chat).reported,
-      chatTurnDelivery: (sessionId, turnAt) => this.chatDeliveries.started(sessionId, turnAt),
-      chatTurnWaiting: (sessionId) => this.chatDeliveries.waiting(sessionId),
-      workLinks: async (link) => (await host.bots?.workLinks(link)) ?? [],
-      workerActivities: (links) => conversationWorkerActivities(host, links),
-      promptsAudience: () => this.deps.promptsAudience?.() === true,
-      mirrorTurn: (sessionId) => this.deps.slackMirror?.()?.turnEnded(sessionId) ?? null,
-      replyFill: () => this.deps.replyFill?.() ?? null,
-      ...chatPromptFacts(host.chat),
-      ...HOST_CLOCK
-    })
+    this.events ??= watchConversationEvents(
+      this.deps,
+      host,
+      this.chatDeliveries,
+      this.turnFacts(host.chat)
+    )
     this.chatDeliveries.stopFollowing()
     const release = this.events.watch(listener)
     this.deps.watched?.()
@@ -210,10 +203,18 @@ export class ExternalConversationSeam {
           if (!isBotAgent(agent)) {
             return refused('unsupported_agent')
           }
+          const deliverySignal = message.signal ? AbortSignal.any([signal, message.signal]) : signal
+          deliverySignal.throwIfAborted()
           const chat = await botChatFor(this.deps.store, host.bots, key, target)
           return 'outcome' in chat
             ? chat
-            : this.deliverToChat(host, key, chat, { ...message, text: prompt, deliveryId }, signal)
+            : this.deliverToChat(
+                host,
+                key,
+                chat,
+                { ...message, text: prompt, deliveryId },
+                deliverySignal
+              ).then((delivered) => this.goneChats.settle(key, delivered))
         })
     )
     return { conversation: key, initial }

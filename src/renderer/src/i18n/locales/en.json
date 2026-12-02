@@ -31539,7 +31539,33 @@
         "couldNotSignIn": "Couldn’t sign in. Try again."
       }
     },
-    "offline": "Offline"
+    "offline": "Offline",
+    "octo": {
+      "chat": "Octo conversation",
+      "connecting": "Connecting",
+      "recovering": "Recovering messages",
+      "connected": "Connected",
+      "offline": "Offline",
+      "credentials": "Check credentials",
+      "paused": "Paused",
+      "title": "Octo",
+      "uncertain": "Some replies may have been sent. Check the original Octo conversations.",
+      "apiUrl": "Octo API URL",
+      "token": "User Bot token",
+      "keepToken": "Leave blank to keep the current token",
+      "tokenPlaceholder": "bf_…",
+      "senders": "Additional Octo user IDs",
+      "sendersHelp": "The bot owner and these users can run the Orca bot with its local permissions. Separate IDs with commas.",
+      "groups": "Allowed Octo group IDs",
+      "groupsHelp": "Leave blank for direct messages only. Replies in groups and topics are visible there.",
+      "save": "Save connection",
+      "cancel": "Cancel",
+      "edit": "Edit connection",
+      "connect": "Connect Octo",
+      "resume": "Resume",
+      "pause": "Pause",
+      "disconnect": "Disconnect"
+    }
   },
   "plugins": {
     "blockedByTeam": "Blocked by your team.",

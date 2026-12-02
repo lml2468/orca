@@ -9,8 +9,16 @@ import type { SlackMirror } from './slack-mirror'
 // What the conversation seam reaches on the host it runs for, and the host's clock.
 import type { ConversationBots } from './external-conversation-bots'
 import type { AskerImages } from './connector-asker-images'
-import type { ConversationChatHost } from './external-conversation-chat'
-import type { ConversationEventsDeps } from './external-conversation-events'
+import {
+  watchChatNews,
+  type chatTurnFacts,
+  type ConversationChatHost
+} from './external-conversation-chat'
+import { ConversationEvents, type ConversationEventsDeps } from './external-conversation-events'
+import type { ChatDeliveries } from './external-conversation-chat-delivery'
+import { chatPromptReads } from './external-conversation-prompt-standing'
+import { chatPromptFacts } from './external-conversation-chat-prompts'
+import { conversationWorkerActivities } from './external-conversation-workers'
 import type { ConversationWorkersHost } from './external-conversation-workers'
 
 export type ExternalConversationHost = {
@@ -61,4 +69,33 @@ export type ExternalConversationSeamDeps = {
   /** A watch began, after its snapshot: turn ends held while none watched (the Slack mirror's
    *  among them) are told now. */
   watched?: () => void
+}
+
+export function watchConversationEvents(
+  deps: ExternalConversationSeamDeps,
+  host: ExternalConversationHost,
+  deliveries: ChatDeliveries,
+  turns: ReturnType<typeof chatTurnFacts>
+): ConversationEvents {
+  return new ConversationEvents({
+    store: deps.store,
+    readHookRow: deps.readHookRow,
+    onAgentPaneChange: deps.onAgentPaneChange,
+    ...chatPromptReads(host.chat),
+    onChatNews: (listener) => (host.chat ? watchChatNews(host.chat, listener) : () => {}),
+    onWatchDisposed: () => deliveries.followUnwatched(host.chat),
+    chatTurnOrigin: (sessionId, turnAt) => deliveries.origin(sessionId, turnAt),
+    ...(deps.actsForOf ? { actsForOf: deps.actsForOf } : {}),
+    chatTurnDelivered: turns.delivered,
+    runningTurnReported: turns.reported,
+    chatTurnDelivery: (sessionId, turnAt) => deliveries.started(sessionId, turnAt),
+    chatTurnWaiting: (sessionId) => deliveries.waiting(sessionId),
+    workLinks: async (link) => (await host.bots?.workLinks(link)) ?? [],
+    workerActivities: (links) => conversationWorkerActivities(host, links),
+    promptsAudience: () => deps.promptsAudience?.() === true,
+    mirrorTurn: (sessionId) => deps.slackMirror?.()?.turnEnded(sessionId) ?? null,
+    replyFill: () => deps.replyFill?.() ?? null,
+    ...chatPromptFacts(host.chat),
+    ...HOST_CLOCK
+  })
 }

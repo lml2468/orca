@@ -15,6 +15,7 @@ import { SlackIcon } from '../icons/SlackIcon'
 const ORIGIN_ICONS = {
   home: House,
   slack: SlackIcon,
+  octo: MessageSquare,
   linear: LinearIcon,
   github: GitHubIcon,
   automation: CalendarClock,
@@ -26,6 +27,8 @@ function useChatKindLabel(origin: BotChatOrigin): string {
   switch (origin) {
     case 'home':
       return t('bots.chats.home', 'Home Chat')
+    case 'octo':
+      return t('bots.octo.chat', 'Octo conversation')
     case 'slack':
       return t('bots.chats.kindSlack', 'Slack thread')
     case 'linear':

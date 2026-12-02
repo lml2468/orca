@@ -87,18 +87,21 @@ export async function readBotRecentChats(
   now = Date.now()
 ): Promise<BotRecentChatsSection | null> {
   const bot = runtime.bots.list().find((entry) => entry.id === botId)
-  if (!bot) {
+  if (!bot || runtime.getExternalConversationSeam()?.linkForSession(sessionId)?.source === 'octo') {
     return null
   }
   const rows = await readBotChats(runtime, bot, sessionId)
-  const candidates = rows.map((row): BotRecentChat => ({
-    id: row.id,
-    title: row.title,
-    lastActivityAt: row.lastActivityAt,
-    lastSaid: row.lastSaid,
-    workers: [],
-    self: row.self
-  }))
+  const seam = runtime.getExternalConversationSeam()
+  const candidates = rows
+    .filter((row) => seam?.linkForSession(row.id)?.source !== 'octo')
+    .map((row): BotRecentChat => ({
+      id: row.id,
+      title: row.title,
+      lastActivityAt: row.lastActivityAt,
+      lastSaid: row.lastSaid,
+      workers: [],
+      self: row.self
+    }))
   const shown = visibleBotRecentChats(candidates, now)
   if (shown.length === 0) {
     return null
