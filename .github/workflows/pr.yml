@@ -761,19 +761,22 @@ jobs:
         with:
           native-runtime: node
 
-      - name: Fetch the newest stable wire baseline for forks without release tags
+      - name: Fetch missing stable wire baselines for forks
         if: github.event.repository.fork
         run: |
           set -euo pipefail
-          stable='^v[0-9]+[.][0-9]+[.][0-9]+$'
-          if [[ -n "$(git tag --list 'v*' | awk -v re="$stable" '$0 ~ re')" ]]; then
-            exit 0
-          fi
           upstream=https://github.com/stablyai/orca.git
-          tag="$(git ls-remote --tags --refs --sort=-version:refname "$upstream" 'v*' |
-            awk -v re="$stable" '{ sub(/^refs\/tags\//, "", $2); if (!found && $2 ~ re) { print $2; found = 1 } }')"
-          test -n "$tag"
-          git fetch --filter=blob:none --no-tags "$upstream" "refs/tags/$tag:refs/tags/$tag"
+          tags="$(git ls-remote --tags --refs "$upstream" 'v*')"
+          refspecs=()
+          while IFS=$'\t' read -r _ ref; do
+            [[ "$ref" =~ ^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$ ]] || continue
+            if ! git show-ref --verify --quiet "$ref"; then
+              refspecs+=("$ref:$ref")
+            fi
+          done <<< "$tags"
+          if (("${#refspecs[@]}")); then
+            git fetch --filter=blob:none --no-tags "$upstream" "${refspecs[@]}"
+          fi
 
       # R1: an upgrade from the newest release must adopt its live terminal daemon.
       - name: Daemon protocol crossing against newest release
