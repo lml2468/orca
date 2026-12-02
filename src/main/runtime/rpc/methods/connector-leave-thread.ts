@@ -57,8 +57,11 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
     }
     const seam = runtime.getExternalConversationSeam()
     const target = seam?.replyTarget(chatPaneKey(sessionId)) ?? null
-    const key = target?.key
-    if (!seam || !key || key.source !== 'slack' || !slackThreadBotUser(key.externalId)) {
+    const key =
+      target?.key.source === 'slack'
+        ? { source: 'slack' as const, externalId: target.key.externalId }
+        : null
+    if (!seam || !target || !key || !slackThreadBotUser(key.externalId)) {
       throw new ConnectorActError('not_a_thread', NOT_A_THREAD)
     }
     // Only an @mention brings it back: never leave where the cloud can't say there was one.

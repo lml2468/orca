@@ -65,6 +65,7 @@ import type { WslDriveUncConversionApi } from './api/wsl/wsl-drive-unc-conversio
 import type { KeybindingsApi, SettingsApi } from './api/preferences/settings-api'
 import type { ShellApi } from './api/terminal/shell-api'
 import type { BotChangesApi } from './api/bot-changes-api'
+import type { OctoConnectorApi } from '../shared/bots/octo-connector'
 import type { GoogleSetupApi } from './api/google-setup-api'
 import type { SlackHandOffApi } from './api/slack-hand-off-api'
 import type { AvatarGenerationApi } from '../shared/avatar-generation/avatar-generation-contract'
@@ -153,6 +154,7 @@ export type PreloadApi = {
   shell: ShellApi
   botChanges: BotChangesApi
   googleSetup: GoogleSetupApi
+  octoConnector?: OctoConnectorApi
   slackHandOff: SlackHandOffApi
   avatarGeneration: AvatarGenerationApi
   skills: SkillsApi

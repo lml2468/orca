@@ -107,6 +107,7 @@ export type Delivery =
  *  automations the message also matches. `memorySource` labels an event no one asked through. */
 export type ConnectorMessage = {
   text: string
+  signal?: AbortSignal
   asker?: ConnectorAsker
   note?: string
   memorySource?: string
@@ -130,7 +131,7 @@ export type ConnectorLaterText = {
 /** What a connector start carries: the bot's home and its agent, checked by the seam, and who asked. */
 export type ConnectorStartInput = Pick<
   ConnectorMessage,
-  'asker' | 'note' | 'sent' | 'later' | 'reply'
+  'asker' | 'note' | 'sent' | 'later' | 'reply' | 'signal'
 > & {
   agent: string
   target: ExternalConversationBot

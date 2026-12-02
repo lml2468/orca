@@ -17,8 +17,7 @@ import {
 type Target = { sessionId: string; epoch: string }
 
 /** One row per delivery a committed admission takes (its head and each carried id); a repeat keeps
- *  the first. Only Slack's conversations are answered through the outbox. A continuation's
- *  admission claims, in the same transaction, the unclaimed rows its cut owes. */
+ *  the first. A continuation's admission claims the unclaimed rows its cut owes. */
 export function recordJournalConnectorReplies(
   db: Database.Database,
   target: Target,

@@ -1,0 +1,2 @@
+The WuKongIM desktop connection is derived from Octo Channel Gateway (Mininglamp-OSS/octo-channel-gateway, commit 7aff1de), licensed under Apache License 2.0.
+Orca adapts registration metadata and acknowledges messages after its local inbox has processed them.

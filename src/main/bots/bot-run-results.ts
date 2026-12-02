@@ -7,6 +7,7 @@ import type {
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { Bot } from '../../shared/bot-types'
 import {
+  cloudConversation,
   CONNECTOR_CLIENT_LIMITS,
   type ConnectorBotPostAnswer,
   type ConnectorTurnFor
@@ -40,7 +41,6 @@ import { structuredAgentSessionRefusalLine } from '../../shared/agent-session/re
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { ANSWERED_TOGETHER_NOTICE } from '../../shared/automations/history/automation-run-answered-together'
 import * as resultNote from './bot-run-result-note'
-import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-session-wire/structured-agent-session-orca-note'
 import { resultPlaceValue } from '../automations/bot-automation-place-refs'
 import { watchBotTurnEnds, type BotRunUnavailable, type BotTurnEnd } from './bot-run-turn-watch'
 import { orcaSignInServer } from './orca-sign-in-server'
@@ -307,17 +307,16 @@ export function runtimeBotRunResults(runtime: OrcaRuntimeService): BotRunResults
           postAsBot: (bot, body) => runtime.getConnectorCloud()?.postAsBot(bot.id, body) ?? null,
           cloudSignedOut: () => orcaCloudNeedsSignIn(runtime.getConnectorCloud()?.status()),
           signInServer: () => orcaSignInServer(runtime),
-          noteToRun: async (sessionId, noteId, text) =>
-            writeStructuredAgentSessionOrcaNote(
-              await requireStructuredHost(runtime),
-              sessionId,
-              noteId,
-              { kind: 'status', text }
-            ),
-          replyInThread: (conversation, replyId, text, turnFor) =>
-            runtime
-              .getConnectorCloud()
-              ?.reply({ replyId, conversation, turnId: Date.now(), text, turnFor }) ?? null,
+          noteToRun: resultNote.runtimeNoteToRun(runtime),
+          replyInThread: (key, replyId, text, turnFor) => {
+            const conversation = cloudConversation(key)
+            const cloud = runtime.getConnectorCloud()
+            return (
+              (conversation &&
+                cloud?.reply({ replyId, conversation, turnId: Date.now(), text, turnFor })) ??
+              null
+            )
+          },
           // The host delivers the run's own result: no request to verify.
           turnForOf: (sessionId) => botTurnFor(runtime, sessionId, 'host'),
           ...runtimeBotOwnerNotice(runtime)
