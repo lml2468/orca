@@ -14,7 +14,7 @@ export type OctoInboxEntry = {
   state: 'queued' | 'submitting'
 }
 
-export class OctoInbox {
+export class OctoInboxStore {
   private readonly db: Database
 
   constructor(path: string) {
@@ -146,6 +146,14 @@ export class OctoInbox {
       WHERE binding=? AND state='uncertain'`)
       .get(binding)
     return Number(row?.count ?? 0)
+  }
+
+  shrinkMemory(): void {
+    this.db.exec('PRAGMA shrink_memory')
+  }
+
+  dispose(): void {
+    this.db.close()
   }
 
   prune(before: number): void {

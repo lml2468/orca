@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import type { JournalConnectorReplyRow } from '../../shared/agent-session/journal/journal-connector-reply'
 import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
 import type { ConnectorMessage } from '../external-conversations/external-conversation-types'
@@ -5,7 +6,7 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OctoHttpError } from './octo-api'
 import { octoEligible, type OctoConnection } from './octo-connection'
-import type { OctoInbox, OctoInboxEntry } from './octo-inbox'
+import type { OctoInbox, OctoInboxEntry } from './octo-inbox-ops'
 import { octoConversation, octoParentGroup, parseOctoAddress } from './octo-messages'
 
 const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies()
@@ -19,21 +20,24 @@ export class OctoOrcaDelivery {
     private readonly publish: () => void
   ) {}
 
-  async drain(connection: OctoConnection): Promise<void> {
+  async drain(connection: OctoConnection): Promise<boolean> {
     const { binding } = connection
     if (!getStructuredAgentSessionHost()) {
-      return
+      return false
     }
-    for (let index = 0; index < 25 && connection.canDispatch; index++) {
-      const entry = this.inbox.next(binding.id)
+    let remaining = 25
+    while (remaining > 0 && connection.canDispatch) {
+      const entry = await this.inbox.next(binding.id)
       if (!entry) {
         break
       }
       await this.submit(connection, entry)
+      remaining--
     }
     if (connection.canDispatch) {
       await this.reply(connection)
     }
+    return remaining === 0
   }
 
   private async submit(connection: OctoConnection, entry: OctoInboxEntry): Promise<void> {
@@ -53,7 +57,7 @@ export class OctoOrcaDelivery {
           (row) => row.account === accountOf(binding.id) && row.deliveryId === deliveryId
         )
       if (accepted || seam.receipts.known(key, deliveryId)) {
-        this.inbox.settle(binding.id, deliveryId, accepted ? 'accepted' : 'unknown')
+        await this.inbox.settle(binding.id, deliveryId, accepted ? 'accepted' : 'unknown')
         return
       }
     }
@@ -63,13 +67,13 @@ export class OctoOrcaDelivery {
       !(await api.human(message.from, binding.spaceId, signal)) ||
       (group !== null && !(await api.group(group, binding.spaceId, signal)))
     ) {
-      this.inbox.settle(binding.id, deliveryId, 'refused')
+      await this.inbox.settle(binding.id, deliveryId, 'refused')
       return
     }
     if (!connection.canDispatch) {
       return
     }
-    this.inbox.settle(binding.id, deliveryId, 'submitting')
+    await this.inbox.settle(binding.id, deliveryId, 'submitting')
     const request: ConnectorMessage = {
       text: message.text,
       signal,
@@ -91,7 +95,7 @@ export class OctoOrcaDelivery {
       target: { kind: 'bot', botId: binding.botId },
       prompt: message.text
     })
-    this.inbox.settle(binding.id, deliveryId, result.initial.outcome)
+    await this.inbox.settle(binding.id, deliveryId, result.initial.outcome)
   }
 
   private async reply(connection: OctoConnection): Promise<void> {
@@ -158,18 +162,22 @@ export class OctoOrcaDelivery {
     if (!connection.canDispatch) {
       return false
     }
-    const attempt = this.inbox.beginReply(binding.id, effect)
+    const attempt = await this.inbox.beginReply(binding.id, effect)
     if (attempt !== 'send') {
       return attempt !== 'uncertain'
     }
+    if (!connection.canDispatch) {
+      await this.inbox.recordReply(binding.id, effect, 'retry')
+      return false
+    }
     try {
       const receipt = await api.reply(channelType, channelId, text, effect, signal)
-      this.inbox.recordReply(binding.id, effect, 'sent', receipt)
+      await this.inbox.recordReply(binding.id, effect, 'sent', receipt)
       return true
     } catch (error) {
       if (error instanceof OctoHttpError && [401, 429].includes(error.status)) {
-        this.inbox.recordReply(binding.id, effect, 'retry')
-        return false
+        await this.inbox.recordReply(binding.id, effect, 'retry')
+        throw error
       }
       if (
         error instanceof OctoHttpError &&
@@ -177,11 +185,32 @@ export class OctoOrcaDelivery {
         error.status < 500 &&
         error.status !== 408
       ) {
-        this.inbox.recordReply(binding.id, effect, 'refused')
+        await this.inbox.recordReply(binding.id, effect, 'refused')
         return true
       }
       this.publish()
       return false
+    }
+  }
+}
+
+export async function drainOctoDelivery(
+  delivery: OctoOrcaDelivery,
+  connection: OctoConnection
+): Promise<void> {
+  let backoff = 1000
+  while (connection.canDispatch) {
+    try {
+      if (!(await delivery.drain(connection))) {
+        return
+      }
+      backoff = 1000
+    } catch {
+      if (!connection.canDispatch) {
+        return
+      }
+      await delay(backoff, undefined, { signal: connection.signal }).catch(() => undefined)
+      backoff = Math.min(backoff * 2, 60_000)
     }
   }
 }

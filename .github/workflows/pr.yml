@@ -761,6 +761,20 @@ jobs:
         with:
           native-runtime: node
 
+      - name: Fetch the newest stable wire baseline for forks without release tags
+        if: github.event.repository.fork
+        run: |
+          set -euo pipefail
+          stable='^v[0-9]+[.][0-9]+[.][0-9]+$'
+          if [[ -n "$(git tag --list 'v*' | awk -v re="$stable" '$0 ~ re')" ]]; then
+            exit 0
+          fi
+          upstream=https://github.com/stablyai/orca.git
+          tag="$(git ls-remote --tags --refs --sort=-version:refname "$upstream" 'v*' |
+            awk -v re="$stable" '{ sub(/^refs\/tags\//, "", $2); if (!found && $2 ~ re) { print $2; found = 1 } }')"
+          test -n "$tag"
+          git fetch --filter=blob:none --no-tags "$upstream" "refs/tags/$tag:refs/tags/$tag"
+
       # R1: an upgrade from the newest release must adopt its live terminal daemon.
       - name: Daemon protocol crossing against newest release
         run: pnpm run check:daemon-protocol-crossing

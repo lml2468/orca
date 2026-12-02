@@ -27,7 +27,7 @@ export class WukongConnection {
   #closed = false
   #ready = false
   constructor(
-    readonly onMessage: (message: ImMessage) => boolean,
+    readonly onMessage: (message: ImMessage) => Promise<boolean>,
     readonly onDisconnect: (error: Error) => void
   ) {}
   get connected(): boolean {
@@ -49,6 +49,20 @@ export class WukongConnection {
     })
     this.#socket = socket
     let failure: Error | undefined
+    const armHeartbeat = (awaitingPong = false) => {
+      clearTimeout(this.#heartbeat)
+      this.#awaitingPong = awaitingPong
+      this.#heartbeat = setTimeout(() => {
+        if (awaitingPong) {
+          this.#ready = false
+          failure = new ImConnectionError('IM_HEARTBEAT_TIMEOUT', true)
+          socket.terminate()
+        } else if (this.connected) {
+          socket.send(Buffer.from([7 << 4]))
+          armHeartbeat(true)
+        }
+      }, 10_000).unref()
+    }
     await new Promise<void>((resolve, reject) => {
       let ready = false
       const timeout = setTimeout(() => {
@@ -83,7 +97,7 @@ export class WukongConnection {
         this.#ready = false
         clearTimeout(timeout)
         if (this.#heartbeat) {
-          clearInterval(this.#heartbeat)
+          clearTimeout(this.#heartbeat)
         }
         const error = failure ?? new ImConnectionError('IM_DISCONNECTED', true)
         if (!ready) {
@@ -113,8 +127,8 @@ export class WukongConnection {
               this.#buffer = this.#buffer.subarray(1)
               if (kind === 7) {
                 socket.send(Buffer.from([8 << 4]))
-              } else {
-                this.#awaitingPong = false
+              } else if (ready) {
+                armHeartbeat()
               }
               continue
             }
@@ -165,18 +179,7 @@ export class WukongConnection {
               ready = true
               this.#ready = true
               clearTimeout(timeout)
-              this.#heartbeat = setInterval(() => {
-                if (this.#awaitingPong) {
-                  this.#ready = false
-                  clearInterval(this.#heartbeat)
-                  failure = new ImConnectionError('IM_HEARTBEAT_TIMEOUT', true)
-                  socket.terminate()
-                } else if (socket.readyState === WebSocket.OPEN) {
-                  this.#awaitingPong = true
-                  socket.send(Buffer.from([7 << 4]))
-                }
-              }, 10_000)
-              this.#heartbeat.unref()
+              armHeartbeat()
               resolve()
             } else if (kind === 9) {
               throw wukongConnectionFailure('SERVER_DISCONNECTED', reader.byte())
@@ -184,6 +187,9 @@ export class WukongConnection {
               throw new Error('IM_HANDSHAKE_REQUIRED')
             } else if (kind === 5) {
               this.#receive(reader, registration.robot_id)
+              if (!this.#awaitingPong) {
+                armHeartbeat()
+              }
             }
           }
         } catch (error) {
@@ -239,10 +245,22 @@ export class WukongConnection {
       timestamp,
       payload
     }
-    if (fromUid !== ownUid && !this.onMessage(message)) {
+    const ack = (accepted: boolean) => {
+      if (accepted && this.connected) {
+        this.#socket?.send(frame(6, new Writer().u64(messageId).u32(messageSeq).finish()))
+      }
+    }
+    if (fromUid === ownUid) {
+      ack(true)
       return
     }
-    this.#socket?.send(frame(6, new Writer().u64(messageId).u32(messageSeq).finish()))
+    // Reconnect without an ACK if the inbox did not confirm a durable write.
+    void this.onMessage(message)
+      .then(ack)
+      .catch(() => {
+        this.#ready = false
+        this.#socket?.terminate()
+      })
   }
   close(): Promise<void> {
     if (this.#closing) {
@@ -251,7 +269,7 @@ export class WukongConnection {
     this.#closed = true
     this.#ready = false
     if (this.#heartbeat) {
-      clearInterval(this.#heartbeat)
+      clearTimeout(this.#heartbeat)
     }
     const socket = this.#socket
     this.#closing =

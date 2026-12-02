@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { OctoBindingView } from '../../shared/bots/octo-connector'
 import { OctoApi, OctoHttpError } from './octo-api'
 import { connectionFailure } from './octo-connection-error'
-import type { OctoBinding, OctoInbox } from './octo-inbox'
+import type { OctoBinding, OctoInbox } from './octo-inbox-ops'
 import {
   fromOctoEvent,
   normalizeOctoMessage,
@@ -66,8 +66,8 @@ export class OctoConnection {
     void this.socket?.close()
   }
 
-  private take(message: OctoMessage): void {
-    this.deps.inbox.take(this.binding, message, octoEligible(this.binding, message))
+  private take(message: OctoMessage): Promise<void> {
+    return this.deps.inbox.take(this.binding, message, octoEligible(this.binding, message))
   }
 
   private async recover(signal: AbortSignal): Promise<void> {
@@ -86,11 +86,9 @@ export class OctoConnection {
             continue
           }
           const message = fromOctoEvent(event.message, this.binding.robotId)
-          if (message) {
-            this.take(message)
-          } else {
-            this.deps.inbox.ignoreEvent(this.binding.id, event.event_id)
-          }
+          await (message
+            ? this.take(message)
+            : this.deps.inbox.ignoreEvent(this.binding.id, event.event_id))
           await this.api.ack(event.event_id, signal)
         }
         if (events.length < 50) {
@@ -110,18 +108,18 @@ export class OctoConnection {
       const signal = AbortSignal.any([session.signal, this.signal])
       this.deps.onState('connecting')
       this.socket = new WukongConnection(
-        (raw) => {
+        async (raw) => {
           if (signal.aborted || !this.deps.isActive()) {
             return false
           }
           const message = normalizeOctoMessage(raw, this.binding.robotId)
           if (message) {
-            this.take(message)
+            await this.take(message)
           }
           if (this.canDispatch) {
             this.deps.onReady()
           }
-          return true
+          return !signal.aborted && this.deps.isActive()
         },
         (error) => session.abort(error)
       )
@@ -134,7 +132,7 @@ export class OctoConnection {
         await this.socket.connect(registration)
         this.deps.onState('recovering')
         await this.recover(signal)
-        this.signal.throwIfAborted()
+        signal.throwIfAborted()
         this.ready = true
         failures = 0
         this.deps.onState('connected')

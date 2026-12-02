@@ -20,10 +20,10 @@ import { GoneChats } from './external-conversation-gone-chats'
 import type { ConversationEvents, ConversationWatchListener } from './external-conversation-events'
 import { conversationOwnsTurn } from './external-conversation-chat-turns'
 import type { DeliveryReceipts } from './external-conversation-delivery-receipts'
-import {
-  watchConversationEvents,
-  type ExternalConversationHost,
-  type ExternalConversationSeamDeps
+import { watchConversationEvents } from './external-conversation-event-watcher'
+import type {
+  ExternalConversationHost,
+  ExternalConversationSeamDeps
 } from './external-conversation-host'
 import {
   findLink,

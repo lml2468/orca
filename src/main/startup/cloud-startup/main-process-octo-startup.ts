@@ -1,4 +1,5 @@
 import { ipcMain, powerMonitor } from 'electron'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
@@ -25,11 +26,15 @@ export async function startDesktopOctoConnector(): Promise<void> {
     return
   }
   const { DesktopOctoConnector } = await import('../../octo-im/desktop-octo-connector')
-  if (state.isQuitting) {
+  const { OCTO_REQUEST_LIFETIME } = await import('../../octo-im/octo-connection')
+  const inbox = runtime.octoInbox(join(getProfileUserDataPath(), 'octo-connector.sqlite'))
+  await inbox.prune(Math.floor(Date.now() / 1000) - 2 * OCTO_REQUEST_LIFETIME)
+  const bindings = await inbox.bindings()
+  if (state.isQuitting || connector) {
     return
   }
-  connector = new DesktopOctoConnector(runtime, getProfileUserDataPath(), () => state.isQuitting)
-  powerMonitor.on('resume', resume)
+  connector = new DesktopOctoConnector(runtime, inbox, bindings, () => state.isQuitting)
+  powerMonitor.on('resume', resumeDesktopOctoConnector)
   ipcMain.handle(
     'octoConnector:status',
     (_event, id: unknown) => connector?.status(botId.parse(id)) ?? null
@@ -41,9 +46,10 @@ export async function startDesktopOctoConnector(): Promise<void> {
   ipcMain.handle('octoConnector:disconnect', (_event, id: unknown) =>
     connector?.disconnect(botId.parse(id))
   )
+  runtime.notifyBotsChanged({ kinds: ['settings'] })
 }
 
-function resume(): void {
+export function resumeDesktopOctoConnector(): void {
   connector?.resume()
 }
 
@@ -52,7 +58,7 @@ export function fenceDesktopOctoConnector(): void {
 }
 
 export function stopDesktopOctoConnector(): void {
-  powerMonitor.removeListener('resume', resume)
+  powerMonitor.removeListener('resume', resumeDesktopOctoConnector)
   connector?.close()
   connector = undefined
 }

@@ -1,4 +1,5 @@
 import { app, type BrowserWindow } from 'electron'
+import { resumeDesktopOctoConnector } from '../cloud-startup/main-process-octo-startup'
 import { createMainWindow, loadMainWindow } from '../../window/createMainWindow'
 import {
   recordCrashBreadcrumb,
@@ -106,6 +107,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
     getIsQuitting: () => state.isQuitting,
     onQuitAborted: () => {
       state.isQuitting = false
+      resumeDesktopOctoConnector()
       clearExpectedRendererReload()
     },
     onRendererProcessGone: (details, webContentsId, liveness) => {

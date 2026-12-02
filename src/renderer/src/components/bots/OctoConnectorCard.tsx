@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import type { OctoBindingView, OctoConnectorApi } from '../../../../shared/bots/octo-connector'
 
 const splitIds = (value: string) => value.split(/[\s,]+/).filter(Boolean)
@@ -37,10 +38,10 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
       }
     }
     void read()
-    const timer = setInterval(() => void read(), 2000)
+    const stop = onBotsChanged(() => void read(), 'local', { botId, kinds: ['settings', 'bot'] })
     return () => {
       alive = false
-      clearInterval(timer)
+      stop()
     }
   }, [api, botId])
 
@@ -62,9 +63,8 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
       setEditing(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message.replace(/^.*Error: /, '') : String(cause))
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
 
   function save(event: FormEvent) {

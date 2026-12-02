@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { OctoInbox, type OctoBinding } from './octo-inbox'
+import { OctoInboxStore, type OctoBinding } from './octo-inbox-store'
 import { fromOctoEvent, normalizeOctoMessage, octoDeliveryId, parseOctoJson } from './octo-messages'
 
 it('keeps a single accepted delivery across transport replay and a database reopen', () => {
@@ -40,7 +40,7 @@ it('keeps a single accepted delivery across transport replay and a database reop
     binding.robotId
   )!
 
-  const inbox = new OctoInbox(inboxPath)
+  const inbox = new OctoInboxStore(inboxPath)
   inbox.take(binding, ws, true)
   expect(inbox.next(binding.id)).toMatchObject({
     deliveryId: octoDeliveryId(binding.id, ws),
@@ -48,9 +48,12 @@ it('keeps a single accepted delivery across transport replay and a database reop
   })
   inbox.settle(binding.id, octoDeliveryId(binding.id, ws), 'accepted')
 
-  const reopened = new OctoInbox(inboxPath)
+  expect(inbox.beginReply(binding.id, 'a-reply')).toBe('send')
+  inbox.dispose()
+
+  const reopened = new OctoInboxStore(inboxPath)
   reopened.take(binding, http, true)
   expect(reopened.next(binding.id)).toBeNull()
-  expect(reopened.beginReply(binding.id, 'a-reply')).toBe('send')
-  expect(inbox.beginReply(binding.id, 'a-reply')).toBe('uncertain')
+  expect(reopened.beginReply(binding.id, 'a-reply')).toBe('uncertain')
+  reopened.dispose()
 })

@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cloud-team-policy'
+import { onTeamFeatureBlockChanged } from '../orca-profiles/cloud-auth/active-team-capabilities'
 import type { OctoBindingInput, OctoBindingView } from '../../shared/bots/octo-connector'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OctoApi, octoApiUrl } from './octo-api'
-import { OCTO_REQUEST_LIFETIME, OctoConnection, type OctoConnectionState } from './octo-connection'
-import { OctoInbox, type OctoBinding } from './octo-inbox'
-import { OctoOrcaDelivery } from './octo-orca-delivery'
+import { OctoConnection, type OctoConnectionState } from './octo-connection'
+import type { OctoInbox, OctoBinding } from './octo-inbox-ops'
+import { OctoOrcaDelivery, drainOctoDelivery } from './octo-orca-delivery'
+import { onStructuredAgentSessionHostChanged } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 export class DesktopOctoConnector {
-  private readonly inbox: OctoInbox
   private readonly host
   private readonly delivery: OctoOrcaDelivery
   private readonly bindings = new Map<string, OctoBinding>()
@@ -20,30 +21,34 @@ export class DesktopOctoConnector {
   private readonly states = new Map<string, OctoConnectionState>()
   private readonly work = new Map<string, { again: boolean }>()
   private readonly updates = new Map<string, Promise<unknown>>()
-  private readonly releaseBotWatch: () => void
+  private readonly releaseWatches: (() => void)[]
   private releaseConversationWatch: (() => void) | null = null
-  private readonly tick: ReturnType<typeof setInterval>
   private closed = false
 
   constructor(
     private readonly runtime: OrcaRuntimeService,
-    profile: string,
+    private readonly inbox: OctoInbox,
+    bindings: OctoBinding[],
     private readonly isQuitting: () => boolean
   ) {
-    this.inbox = new OctoInbox(join(profile, 'octo-connector.sqlite'))
     this.host = runtimeConversationHost(runtime)
     this.delivery = new OctoOrcaDelivery(runtime, this.host, this.inbox, () => this.publish())
-    for (const binding of this.inbox.bindings()) {
+    for (const binding of bindings) {
       this.bindings.set(binding.botId, binding)
     }
-    this.inbox.prune(nowSeconds() - 2 * OCTO_REQUEST_LIFETIME)
-    this.releaseBotWatch = runtime.onBotsWritten(() => this.refresh())
+    const refresh = () => this.refresh()
+    const settings = runtime.requireStore().onSettingsChanged?.((updates) => {
+      if ('botsEnabled' in updates) {
+        refresh()
+      }
+    })
+    this.releaseWatches = [
+      ...(settings ? [settings] : []),
+      runtime.onBotsWritten(refresh),
+      onTeamFeatureBlockChanged(ORCA_CLOUD_TEAM_POLICY_FLAGS.bots, refresh),
+      onStructuredAgentSessionHostChanged(() => this.wakeAll())
+    ]
     runtime.octoRepliesFilled = () => this.wakeAll()
-    this.tick = setInterval(() => {
-      this.refresh()
-      this.wakeAll()
-    }, 5000)
-    this.tick.unref()
     this.refresh()
   }
 
@@ -63,7 +68,7 @@ export class DesktopOctoConnector {
     this.publish()
   }
 
-  status(botId: string): OctoBindingView | null {
+  async status(botId: string): Promise<OctoBindingView | null> {
     const binding = this.bindings.get(botId)
     if (!binding) {
       return null
@@ -78,7 +83,7 @@ export class DesktopOctoConnector {
       groups: binding.groups,
       paused: binding.paused,
       connection: binding.paused ? 'paused' : (this.states.get(botId) ?? 'offline'),
-      uncertainReplies: this.inbox.uncertain(binding.id)
+      uncertainReplies: await this.inbox.uncertain(binding.id)
     }
   }
 
@@ -159,10 +164,10 @@ export class DesktopOctoConnector {
     ) {
       throw new Error('The Orca bot is no longer available.')
     }
-    this.inbox.save(binding)
+    await this.inbox.save(binding)
     this.bindings.set(binding.botId, binding)
     this.restart(binding.botId)
-    return this.status(binding.botId)!
+    return (await this.status(binding.botId))!
   }
 
   pause(botId: string, paused: boolean): Promise<OctoBindingView> {
@@ -173,11 +178,11 @@ export class DesktopOctoConnector {
       }
       if (current.paused !== paused) {
         const binding = { ...current, paused, notBefore: paused ? current.notBefore : nowSeconds() }
-        this.inbox.save(binding)
+        await this.inbox.save(binding)
         this.bindings.set(botId, binding)
         this.restart(botId)
       }
-      return this.status(botId)!
+      return (await this.status(botId))!
     })
   }
 
@@ -186,16 +191,12 @@ export class DesktopOctoConnector {
       if (this.closed) {
         return
       }
-      this.removeBinding(botId)
+      await this.inbox.remove(botId)
+      this.stopConnection(botId)
+      this.bindings.delete(botId)
+      this.states.delete(botId)
       this.publish()
     })
-  }
-
-  private removeBinding(botId: string): void {
-    this.inbox.remove(botId)
-    this.bindings.delete(botId)
-    this.stopConnection(botId)
-    this.states.delete(botId)
   }
 
   private stopConnection(botId: string): void {
@@ -224,8 +225,7 @@ export class DesktopOctoConnector {
 
   close(): void {
     this.closed = true
-    clearInterval(this.tick)
-    this.releaseBotWatch()
+    this.releaseWatches.forEach((release) => release())
     this.releaseConversationWatch?.()
     delete this.runtime.octoRepliesFilled
     this.fence()
@@ -238,7 +238,10 @@ export class DesktopOctoConnector {
     const botIds = new Set(this.runtime.bots.list().map((bot) => bot.id))
     for (const binding of this.bindings.values()) {
       if (!botIds.has(binding.botId)) {
-        this.removeBinding(binding.botId)
+        this.stopConnection(binding.botId)
+        if (!this.updates.has(binding.botId)) {
+          void this.disconnect(binding.botId).catch(() => undefined)
+        }
         continue
       }
       if (binding.paused || !this.botAvailable(binding.botId)) {
@@ -307,15 +310,12 @@ export class DesktopOctoConnector {
     }
     const run = { again: false }
     this.work.set(botId, run)
-    void this.delivery
-      .drain(connection)
-      .catch(() => undefined)
-      .finally(() => {
-        this.work.delete(botId)
-        const current = this.connections.get(botId)
-        if (run.again && current) {
-          this.wake(current)
-        }
-      })
+    void drainOctoDelivery(this.delivery, connection).finally(() => {
+      this.work.delete(botId)
+      const current = this.connections.get(botId)
+      if (run.again && current) {
+        this.wake(current)
+      }
+    })
   }
 }
