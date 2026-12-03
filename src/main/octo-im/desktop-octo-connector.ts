@@ -79,11 +79,10 @@ export class DesktopOctoConnector {
       botName: binding.botName,
       spaceId: binding.spaceId,
       ownerUid: binding.ownerUid,
-      senders: binding.senders,
-      groups: binding.groups,
+      groupUserIds: binding.groupUserIds,
       paused: binding.paused,
       connection: binding.paused ? 'paused' : (this.states.get(botId) ?? 'offline'),
-      uncertainReplies: await this.inbox.uncertain(binding.id)
+      ...(await this.inbox.uncertain(binding.id))
     }
   }
 
@@ -152,8 +151,7 @@ export class DesktopOctoConnector {
       spaceId: principal.space_id,
       ownerUid: principal.owner_uid,
       sealed: secrets.encryptString(token).toString('base64'),
-      senders: [...new Set(input.senders)],
-      groups: [...new Set(input.groups)],
+      groupUserIds: [...new Set(input.groupUserIds)],
       paused: same && previous.paused,
       notBefore: same ? previous.notBefore : nowSeconds()
     }

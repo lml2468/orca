@@ -1,22 +1,23 @@
+export type OctoReplyLocation = { channelId: string; messageId?: string }
+
 export type OctoBindingView = {
   apiUrl: string
   robotId: string
   botName: string
   spaceId: string
   ownerUid: string
-  senders: string[]
-  groups: string[]
+  groupUserIds: string[]
   paused: boolean
   connection: 'connecting' | 'recovering' | 'connected' | 'offline' | 'needs_credentials' | 'paused'
   uncertainReplies: number
+  uncertainReplyLocations: OctoReplyLocation[]
 }
 
 export type OctoBindingInput = {
   botId: string
   apiUrl: string
   token: string
-  senders: string[]
-  groups: string[]
+  groupUserIds: string[]
 }
 
 export type OctoConnectorApi = {

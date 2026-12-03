@@ -28,8 +28,11 @@ const events = lazyZodSchema(() =>
 )
 const payload = lazyZodSchema(() =>
   z.object({
-    type: z.literal(1),
-    content: z.string().trim().min(1).max(32768),
+    type: z.union([z.literal(1), z.literal(2), z.literal(14)]),
+    content: z.unknown().optional(),
+    plain: z.unknown().optional(),
+    url: z.unknown().optional(),
+    reply: z.unknown().optional(),
     space_id: withinId.optional(),
     mention: z
       .object({
@@ -39,6 +42,20 @@ const payload = lazyZodSchema(() =>
         humans: z.union([z.number(), z.boolean()]).optional()
       })
       .optional()
+  })
+)
+const imageUrl = lazyZodSchema(() => z.string().trim().min(1).max(8192))
+const richTextBlocks = lazyZodSchema(() =>
+  z
+    .array(
+      z.object({ type: z.string(), text: z.unknown().optional(), url: z.unknown().optional() })
+    )
+    .max(128)
+)
+const quotedMessage = lazyZodSchema(() =>
+  z.object({
+    from_uid: withinId.optional().catch(undefined),
+    payload: z.object({ type: z.literal(1).optional(), content: z.string().trim().min(1) })
   })
 )
 const address = lazyZodSchema(() =>
@@ -55,6 +72,9 @@ export type OctoMessage = {
   text: string
   spaceId?: string
   mentioned: boolean
+  imageUrls?: string[]
+  quotedText?: string
+  quotedBy?: string
 }
 export type OctoAddress = z.infer<typeof address>
 
@@ -105,7 +125,12 @@ export function normalizeOctoMessage(msg: ImMessage, robotId: string): OctoMessa
   ) {
     return null
   }
-  const { content, mention, space_id } = parsed.data
+  const { mention, space_id } = parsed.data
+  const body = messageBody(parsed.data)
+  if (!body) {
+    return null
+  }
+  const quote = quotedMessage.safeParse(parsed.data.reply)
   return {
     id: msg.messageId,
     seq: msg.messageSeq,
@@ -113,12 +138,54 @@ export function normalizeOctoMessage(msg: ImMessage, robotId: string): OctoMessa
     channelId: msg.channelId,
     channelType: msg.channelType,
     timestamp: msg.timestamp,
-    text: content,
+    ...body,
+    ...(quote.success ? { quotedText: quote.data.payload.content.slice(0, 4000) } : {}),
+    ...(quote.success && quote.data.from_uid ? { quotedBy: quote.data.from_uid } : {}),
     ...(space_id ? { spaceId: space_id } : {}),
     mentioned: Boolean(
       mention?.uids?.includes(robotId) && !mention.ais && !mention.all && !mention.humans
     )
   }
+}
+
+function messageBody(
+  data: z.infer<typeof payload>
+): Pick<OctoMessage, 'text' | 'imageUrls'> | null {
+  let text = typeof data.content === 'string' ? data.content.trim() : ''
+  const images: string[] = []
+  if (data.type === 2) {
+    const image = imageUrl.safeParse(data.url)
+    if (!image.success) {
+      return null
+    }
+    images.push(image.data)
+  } else if (data.type === 14) {
+    const blocks = richTextBlocks.safeParse(data.content)
+    if (!blocks.success) {
+      return null
+    }
+    text = blocks.data
+      .flatMap((block) =>
+        block.type === 'text' && typeof block.text === 'string' ? [block.text] : []
+      )
+      .join('\n')
+      .trim()
+    for (const block of blocks.data) {
+      if (block.type === 'image' && images.length < 4) {
+        const image = imageUrl.safeParse(block.url)
+        if (image.success && !images.includes(image.data)) {
+          images.push(image.data)
+        }
+      }
+    }
+    if (!text && typeof data.plain === 'string') {
+      text = data.plain.trim()
+    }
+  }
+  if ((!text && !images.length) || text.length > 32768) {
+    return null
+  }
+  return { text: text || '[Image attached]', ...(images.length ? { imageUrls: images } : {}) }
 }
 
 export function octoConversation(bindingId: string, msg: OctoMessage) {
@@ -138,7 +205,9 @@ export function parseOctoAddress(externalId: string): OctoAddress {
   return address.parse(JSON.parse(externalId))
 }
 
-export function octoParentGroup(msg: OctoMessage): string | null {
+export function octoParentGroup(
+  msg: Pick<OctoMessage, 'channelType' | 'channelId'>
+): string | null {
   if (msg.channelType === 1) {
     return null
   }
