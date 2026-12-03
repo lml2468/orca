@@ -6,6 +6,8 @@ import { callBotItemsOp, isBotItemsOp } from '../bot-items-ops'
 import { BotItemsStore } from '../bot-items-store'
 import { callBotWorkOp, isBotWorkOp } from '../bot-work-ops'
 import { BotWorkStore } from '../bot-work-store'
+import { OctoInboxStore } from '../../octo-im/octo-inbox-store'
+import { callOctoInboxOp, isOctoInboxOp } from '../../octo-im/octo-inbox-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -45,10 +47,23 @@ function openWork(path: string): OpenStore {
   }
 }
 
+function openOcto(path: string): OpenStore {
+  const store = new OctoInboxStore(path)
+  return {
+    call: (op, args) =>
+      isOctoInboxOp(op)
+        ? { found: true, value: callOctoInboxOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.dispose()
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
-  work: openWork
+  work: openWork,
+  octo: openOcto
 }
 
 const opened = new Map<string, OpenStore>()

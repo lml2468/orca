@@ -14,6 +14,7 @@ import { BOT_ITEM_ERROR_CODES, type BotItemErrorCode } from '../../../shared/bot
 import { BotItemError } from '../bot-item-error'
 import { BOT_ITEMS_OPS, type BotItemsCallWrap, type BotItemsRemote } from '../bot-items-ops'
 import { BOT_WORK_OPS, type BotWorkRemote } from '../bot-work-ops'
+import { OCTO_INBOX_OPS, type OctoInbox } from '../../octo-im/octo-inbox-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -111,6 +112,14 @@ export class BotsDbWorkerClient {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name, whose return value the worker answers unchanged.
     return remote as unknown as BotWorkRemote
+  }
+
+  octo(path: string): OctoInbox {
+    const remote = Object.fromEntries(
+      OCTO_INBOX_OPS.map((op) => [op, (...args: unknown[]) => this.call('octo', path, op, args)])
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its arguments to the worker's matching store method and receives its unchanged return value.
+    return remote as unknown as OctoInbox
   }
 
   dispose(): void {

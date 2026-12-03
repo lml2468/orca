@@ -1,3 +1,4 @@
+import { stopDesktopOctoConnector } from '../startup/cloud-startup/main-process-octo-startup'
 import type { DesktopCore } from './desktop-core'
 import type { DesktopCoreProfile } from './desktop-core-startup-failure'
 import type { NamedQuitTeardown } from '../startup/quit/quit-teardown-deadline'
@@ -122,6 +123,7 @@ export function beginDesktopCoreShutdown(
   trigger: 'update' | 'quit',
   native: DesktopCoreShutdownNative
 ): NamedQuitTeardown[] {
+  stopDesktopOctoConnector()
   const runtime = core.runtime
   // Include pane grids still inside their write burst in final save.
   const paneGridFlush = runtime?.flushPaneGrids() ?? null
