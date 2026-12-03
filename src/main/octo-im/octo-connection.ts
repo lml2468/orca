@@ -25,14 +25,19 @@ export function octoEligible(
   if (
     message.timestamp < Math.max(binding.notBefore, now - OCTO_REQUEST_LIFETIME) ||
     message.timestamp > now + 300 ||
-    (message.spaceId !== undefined && message.spaceId !== binding.spaceId) ||
-    (message.from !== binding.ownerUid && !binding.senders.includes(message.from))
+    (message.spaceId !== undefined && message.spaceId !== binding.spaceId)
   ) {
     return false
   }
 
   const group = octoParentGroup(message)
-  return group === null || (message.mentioned && binding.groups.includes(group))
+  const isOwner = message.from === binding.ownerUid
+  if (group === null) {
+    return isOwner
+  }
+  return (
+    Boolean(group) && message.mentioned && (isOwner || binding.groupUserIds.includes(message.from))
+  )
 }
 
 type OctoConnectionDeps = {
@@ -64,6 +69,11 @@ export class OctoConnection {
   close(): void {
     this.stop.abort()
     void this.socket?.close()
+  }
+
+  requireCredentials(): void {
+    this.deps.onState('needs_credentials')
+    this.close()
   }
 
   private take(message: OctoMessage): Promise<void> {
@@ -106,6 +116,7 @@ export class OctoConnection {
     while (!this.signal.aborted && this.deps.isActive()) {
       const session = new AbortController()
       const signal = AbortSignal.any([session.signal, this.signal])
+      let retryAfterMs = 0
       this.deps.onState('connecting')
       this.socket = new WukongConnection(
         async (raw) => {
@@ -150,6 +161,7 @@ export class OctoConnection {
           this.deps.onState('needs_credentials')
           return
         }
+        retryAfterMs = error instanceof OctoHttpError ? error.retryAfterMs : failure.retryAfterMs
         this.deps.onState('offline')
         failures++
       } finally {
@@ -158,7 +170,8 @@ export class OctoConnection {
         await this.socket.close()
         this.socket = null
       }
-      await delay(Math.min(60_000, 1000 * 2 ** Math.min(failures, 6)), undefined, {
+      const backoff = Math.min(60_000, 1000 * 2 ** Math.min(failures, 6))
+      await delay(Math.min(2 ** 31 - 1, Math.max(retryAfterMs, backoff)), undefined, {
         signal: this.signal
       }).catch(() => undefined)
     }

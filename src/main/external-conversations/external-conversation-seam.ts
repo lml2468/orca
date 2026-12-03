@@ -311,7 +311,8 @@ export class ExternalConversationSeam {
   ): Promise<Delivery> {
     this.linked.set(conversationId(key), { key, worktreeId: chat.worktreeId })
     // A bot's request (and any carried follow-ups) may list images; they go with its words.
-    const images = await fetchAskerImages(this.deps.askerImages, chat, key, message, signal)
+    const images =
+      message.images ?? (await fetchAskerImages(this.deps.askerImages, chat, key, message, signal))
     const delivered = await this.chatDeliveries.deliver(host.chat, key, chat, {
       ...message,
       signal,

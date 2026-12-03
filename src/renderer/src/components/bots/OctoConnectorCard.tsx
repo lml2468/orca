@@ -18,8 +18,7 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
   const [ready, setReady] = useState(false)
   const [apiUrl, setApiUrl] = useState('')
   const [token, setToken] = useState('')
-  const [senders, setSenders] = useState('')
-  const [groups, setGroups] = useState('')
+  const [groupUsers, setGroupUsers] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -47,8 +46,7 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
 
   function edit() {
     setApiUrl(view?.apiUrl ?? 'https://im.deepminer.com.cn/api')
-    setSenders(view?.senders.join(', ') ?? '')
-    setGroups(view?.groups.join(', ') ?? '')
+    setGroupUsers(view?.groupUserIds.join(', ') ?? '')
     setToken('')
     setError('')
     setEditing(true)
@@ -74,8 +72,7 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
         botId,
         apiUrl,
         token,
-        senders: splitIds(senders),
-        groups: splitIds(groups)
+        groupUserIds: splitIds(groupUsers)
       })
     )
   }
@@ -106,13 +103,25 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
         {view && <Badge variant="outline">{status[view.connection]}</Badge>}
       </div>
       {view && view.uncertainReplies > 0 && (
-        <p className="text-xs text-muted-foreground" role="status">
-          {t(
-            'bots.octo.uncertain',
-            'Some replies may have been sent. Check the original Octo conversations.'
-          )}{' '}
-          {view.uncertainReplies}
-        </p>
+        <div className="space-y-1 text-xs text-muted-foreground" role="status">
+          <p>
+            {t(
+              'bots.octo.uncertain',
+              'Some replies may have been sent. Check the original Octo conversations.'
+            )}{' '}
+            {view.uncertainReplies}
+          </p>
+          {view.uncertainReplyLocations.length > 0 && (
+            <ul className="space-y-1 font-mono">
+              {view.uncertainReplyLocations.map(({ channelId, messageId }) => (
+                <li key={JSON.stringify([channelId, messageId])} className="break-all">
+                  {channelId}
+                  {messageId ? ` · ${messageId}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       {editing ? (
         <form className="space-y-3" onSubmit={save}>
@@ -143,34 +152,19 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor={`${id}-senders`}>
-              {t('bots.octo.senders', 'Additional Octo user IDs')}
+            <Label htmlFor={`${id}-group-users`}>
+              {t('bots.octo.groupUsers', 'Authorized Octo group user IDs')}
             </Label>
             <Input
-              id={`${id}-senders`}
-              value={senders}
-              onChange={(event) => setSenders(event.target.value)}
+              id={`${id}-group-users`}
+              aria-describedby={`${id}-group-users-help`}
+              value={groupUsers}
+              onChange={(event) => setGroupUsers(event.target.value)}
             />
-            <p className="text-xs text-muted-foreground">
+            <p id={`${id}-group-users-help`} className="text-xs text-muted-foreground">
               {t(
-                'bots.octo.sendersHelp',
-                'The bot owner and these users can run the Orca bot with its local permissions. Separate IDs with commas.'
-              )}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${id}-groups`}>
-              {t('bots.octo.groups', 'Allowed Octo group IDs')}
-            </Label>
-            <Input
-              id={`${id}-groups`}
-              value={groups}
-              onChange={(event) => setGroups(event.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'bots.octo.groupsHelp',
-                'Leave blank for direct messages only. Replies in groups and topics are visible there.'
+                'bots.octo.groupUsersHelp',
+                'Only the bot owner can use direct messages. The owner and the users listed here can run the Orca bot by mentioning it in their shared Octo groups and topics. Separate IDs with commas.'
               )}
             </p>
           </div>

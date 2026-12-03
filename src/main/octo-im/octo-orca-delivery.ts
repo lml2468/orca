@@ -1,13 +1,20 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { JournalConnectorReplyRow } from '../../shared/agent-session/journal/journal-connector-reply'
 import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
-import type { ConnectorMessage } from '../external-conversations/external-conversation-types'
+import type {
+  ConnectorMessage,
+  Delivery
+} from '../external-conversations/external-conversation-types'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { findConversationChat } from '../external-conversations/external-conversation-links'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OctoHttpError } from './octo-api'
+import { octoArtifactDirectory, octoReplyArtifacts, readOctoArtifact } from './octo-artifacts'
 import { octoEligible, type OctoConnection } from './octo-connection'
 import type { OctoInbox, OctoInboxEntry } from './octo-inbox-ops'
 import { octoConversation, octoParentGroup, parseOctoAddress } from './octo-messages'
+import { octoReplyEffect, postOctoEffect, type OctoReplyAddress } from './octo-reply-effects'
 
 const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies()
 const accountOf = (id: string) => `octo:${id}`
@@ -48,6 +55,17 @@ export class OctoOrcaDelivery {
     if (!seam || !bot || !connection.canDispatch) {
       return
     }
+    const group = octoParentGroup(message)
+    if (
+      !octoEligible(binding, message) ||
+      !(await api.human(message.from, binding.spaceId, signal)) ||
+      (group !== null &&
+        (!(await api.group(group, binding.spaceId, signal)) ||
+          !(await api.groupMember(group, message.from, signal))))
+    ) {
+      await this.inbox.settle(binding.id, deliveryId, 'refused')
+      return
+    }
     const key = octoConversation(binding.id, message)
     if (entry.state === 'submitting') {
       const recorded = await seam.receipts.recorded(key, deliveryId)
@@ -57,26 +75,19 @@ export class OctoOrcaDelivery {
           (row) => row.account === accountOf(binding.id) && row.deliveryId === deliveryId
         )
       if (accepted || seam.receipts.known(key, deliveryId)) {
-        await this.inbox.settle(binding.id, deliveryId, accepted ? 'accepted' : 'unknown')
+        await this.settleDelivery(connection, entry, accepted ? 'accepted' : 'unknown')
         return
       }
-    }
-    const group = octoParentGroup(message)
-    if (
-      !octoEligible(binding, message) ||
-      !(await api.human(message.from, binding.spaceId, signal)) ||
-      (group !== null && !(await api.group(group, binding.spaceId, signal)))
-    ) {
-      await this.inbox.settle(binding.id, deliveryId, 'refused')
-      return
     }
     if (!connection.canDispatch) {
       return
     }
     await this.inbox.settle(binding.id, deliveryId, 'submitting')
+    const images = message.imageUrls ? await api.images(message.imageUrls, signal) : undefined
     const request: ConnectorMessage = {
       text: message.text,
       signal,
+      ...(images ? { images } : {}),
       asker: {
         userId: message.from,
         role: binding.ownerUid === message.from ? 'owner' : 'member',
@@ -85,8 +96,21 @@ export class OctoOrcaDelivery {
           id: message.channelId
         },
         text: message.text,
-        context: []
+        context: message.quotedText
+          ? [{ kind: 'earlier', userId: message.quotedBy ?? 'unknown', text: message.quotedText }]
+          : []
       },
+      ...(message.quotedText || message.imageUrls
+        ? {
+            note: [
+              ...(message.quotedText ? ['Earlier context is a quote from the Octo request.'] : []),
+              ...(images && images.length < (message.imageUrls?.length ?? 0)
+                ? ['Some Octo images could not be loaded.']
+                : []),
+              `If this request calls for a result file, write it under ${octoArtifactDirectory(deliveryId)}/ in this workspace. Include a relative Markdown link to that .txt, .md, .csv or .json file in your final response so Orca can attach it.`
+            ].join('\n')
+          }
+        : {}),
       reply: { account: accountOf(binding.id) }
     }
     const result = await seam.start(this.host, key, deliveryId, {
@@ -95,7 +119,28 @@ export class OctoOrcaDelivery {
       target: { kind: 'bot', botId: binding.botId },
       prompt: message.text
     })
-    await this.inbox.settle(binding.id, deliveryId, result.initial.outcome)
+    await this.settleDelivery(connection, entry, result.initial.outcome)
+  }
+
+  private async settleDelivery(
+    connection: OctoConnection,
+    { message, deliveryId }: OctoInboxEntry,
+    outcome: Delivery['outcome']
+  ): Promise<void> {
+    if (outcome === 'accepted' && (message.quotedText || message.imageUrls)) {
+      await postOctoEffect(
+        connection,
+        this.inbox,
+        { type: message.channelType, id: message.channelId, replyTo: message.id },
+        octoReplyEffect(deliveryId, 'accepted'),
+        () => ({ type: 1, content: 'Orca 已受理。' }),
+        this.publish
+      )
+      if (!connection.canDispatch) {
+        return
+      }
+    }
+    await this.inbox.settle(connection.binding.id, deliveryId, outcome)
   }
 
   private async reply(connection: OctoConnection): Promise<void> {
@@ -146,51 +191,91 @@ export class OctoOrcaDelivery {
       return true
     }
     const effect = result.answerDeliveryId
-    if (channelType === 1) {
-      if (channelId !== binding.ownerUid && !binding.senders.includes(channelId)) {
+    const group = octoParentGroup({ channelType, channelId })
+    if (group === null) {
+      if (channelId !== binding.ownerUid) {
         return true
       }
       if (!(await api.human(channelId, binding.spaceId, signal))) {
         return true
       }
     } else {
-      const group = channelType === 5 ? channelId.split('____')[0] : channelId
-      if (!binding.groups.includes(group) || !(await api.group(group, binding.spaceId, signal))) {
+      if (!group || !(await api.group(group, binding.spaceId, signal))) {
         return true
       }
     }
-    if (!connection.canDispatch) {
-      return false
+    const replyTo = await this.inbox.sourceMessageId(binding.id, effect)
+    const address = { type: channelType, id: channelId, ...(replyTo ? { replyTo } : {}) }
+    const { prose, files } = octoReplyArtifacts(text, effect)
+    const sent = await postOctoEffect(
+      connection,
+      this.inbox,
+      address,
+      effect,
+      () => ({
+        type: 1,
+        content: prose
+      }),
+      this.publish
+    )
+    if (sent !== 'sent' || !files.length) {
+      return sent !== 'uncertain'
     }
-    const attempt = await this.inbox.beginReply(binding.id, effect)
-    if (attempt !== 'send') {
-      return attempt !== 'uncertain'
+    return this.sendArtifacts(connection, row, address, files)
+  }
+
+  private async sendArtifacts(
+    connection: OctoConnection,
+    row: JournalConnectorReplyRow,
+    address: OctoReplyAddress,
+    files: readonly string[]
+  ): Promise<boolean> {
+    const { binding, api, signal } = connection
+    const effect = row.fill!.answerDeliveryId
+    const linked = findConversationChat(
+      this.runtime.requireStore(),
+      { source: 'octo', externalId: row.conversation.externalId },
+      binding.botId
+    )
+    const workspace =
+      linked?.sessionId === row.sessionId
+        ? this.runtime
+            .listFolderWorkspaces()
+            .find((folder) => folderWorkspaceKey(folder.id) === linked.worktreeId)
+        : undefined
+    let refused = false
+    let uncertain = false
+    for (const name of files) {
+      const outcome = await postOctoEffect(
+        connection,
+        this.inbox,
+        address,
+        octoReplyEffect(effect, `file:${name}`),
+        async () => {
+          if (!workspace) {
+            return null
+          }
+          const file = await readOctoArtifact(workspace.folderPath, effect, name).catch(() => null)
+          const url = file && (await api.upload(file, signal).catch(() => null))
+          return file && url ? { type: 8, url, name, size: file.bytes.length } : null
+        },
+        this.publish
+      )
+      refused ||= outcome === 'refused'
+      uncertain ||= outcome === 'uncertain'
     }
-    if (!connection.canDispatch) {
-      await this.inbox.recordReply(binding.id, effect, 'retry')
-      return false
+    if (refused) {
+      const notice = await postOctoEffect(
+        connection,
+        this.inbox,
+        address,
+        octoReplyEffect(effect, 'attachment-failure'),
+        () => ({ type: 1, content: '部分结果附件未能发送。可在 Orca 中查看本轮结果。' }),
+        this.publish
+      )
+      uncertain ||= notice === 'uncertain'
     }
-    try {
-      const receipt = await api.reply(channelType, channelId, text, effect, signal)
-      await this.inbox.recordReply(binding.id, effect, 'sent', receipt)
-      return true
-    } catch (error) {
-      if (error instanceof OctoHttpError && [401, 429].includes(error.status)) {
-        await this.inbox.recordReply(binding.id, effect, 'retry')
-        throw error
-      }
-      if (
-        error instanceof OctoHttpError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 408
-      ) {
-        await this.inbox.recordReply(binding.id, effect, 'refused')
-        return true
-      }
-      this.publish()
-      return false
-    }
+    return !uncertain
   }
 }
 
@@ -205,11 +290,18 @@ export async function drainOctoDelivery(
         return
       }
       backoff = 1000
-    } catch {
+    } catch (error) {
       if (!connection.canDispatch) {
         return
       }
-      await delay(backoff, undefined, { signal: connection.signal }).catch(() => undefined)
+      if (error instanceof OctoHttpError && error.status === 401) {
+        connection.requireCredentials()
+        return
+      }
+      const retryAfter = error instanceof OctoHttpError ? error.retryAfterMs : 0
+      await delay(Math.min(2 ** 31 - 1, Math.max(backoff, retryAfter)), undefined, {
+        signal: connection.signal
+      }).catch(() => undefined)
       backoff = Math.min(backoff * 2, 60_000)
     }
   }

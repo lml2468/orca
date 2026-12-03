@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { readOctoBody, storeOctoImages, uploadOctoAttachment } from './octo-attachments'
 import { parseOctoEvents, parseOctoJson } from './octo-messages'
+import { parseRetryAfterMs } from './octo-retry-after'
 
 const uid = lazyZodSchema(() => z.string().min(1).max(256))
 const principal = lazyZodSchema(() =>
@@ -10,6 +12,7 @@ const spacePrincipal = lazyZodSchema(() => z.object({ uid, principal_type: z.str
 const groupList = lazyZodSchema(() =>
   z.array(z.object({ group_no: uid, space_id: uid })).nullable()
 )
+const groupMembers = lazyZodSchema(() => z.array(z.object({ uid })).nullable())
 const receipt = lazyZodSchema(() =>
   z.object({
     message_id: z.union([z.string().regex(/^[1-9][0-9]{0,19}$/), z.number().int().positive()])
@@ -17,10 +20,17 @@ const receipt = lazyZodSchema(() =>
 )
 
 export class OctoHttpError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly retryAfterMs = 0
+  ) {
     super(`Octo returned HTTP ${status}`)
   }
 }
+
+export type OctoReply =
+  | { type: 1; content: string }
+  | { type: 8; url: string; name: string; size: number }
 
 export function octoApiUrl(value: string): string {
   const url = new URL(value.trim())
@@ -58,33 +68,12 @@ export class OctoApi {
     })
     if (!response.ok) {
       await response.body?.cancel()
-      throw new OctoHttpError(response.status)
+      throw new OctoHttpError(
+        response.status,
+        parseRetryAfterMs(response.headers.get('retry-after'))
+      )
     }
-    const reader = response.body?.getReader()
-    if (!reader) {
-      return null
-    }
-    const chunks: Uint8Array[] = []
-    let bytes = 0
-    try {
-      for (;;) {
-        const result = await reader.read()
-        if (result.done) {
-          break
-        }
-        bytes += result.value.byteLength
-        if (bytes > size) {
-          throw new Error('Octo response is too large.')
-        }
-        chunks.push(result.value)
-      }
-    } finally {
-      if (bytes > size) {
-        await reader.cancel()
-      }
-      reader.releaseLock()
-    }
-    const raw = Buffer.concat(chunks).toString('utf8')
+    const raw = (await readOctoBody(response, size)).toString('utf8')
     return raw ? parseOctoJson(raw) : null
   }
 
@@ -130,19 +119,45 @@ export class OctoApi {
     return rows?.some((row) => row.group_no === group && row.space_id === space) ?? false
   }
 
+  async groupMember(group: string, memberId: string, signal: AbortSignal) {
+    try {
+      const members = groupMembers.parse(
+        await this.request(`/v1/bot/groups/${encodeURIComponent(group)}/members`, signal)
+      )
+      return members?.some((member) => member.uid === memberId) ?? false
+    } catch (error) {
+      if (error instanceof OctoHttpError && (error.status === 403 || error.status === 404)) {
+        return false
+      }
+      throw error
+    }
+  }
+
   async reply(
     channelType: number,
     channelId: string,
-    text: string,
+    payload: OctoReply,
     effect: string,
-    signal: AbortSignal
+    signal: AbortSignal,
+    replyTo?: string
   ) {
     const value = await this.request('/v1/bot/sendMessage', signal, {
       channel_id: channelId,
       channel_type: channelType,
-      payload: { type: 1, content: text },
+      payload: { ...payload, ...(replyTo ? { reply: { message_id: replyTo } } : {}) },
       client_msg_no: effect
     })
     return String(receipt.parse(value).message_id)
+  }
+
+  images(sources: readonly string[], signal: AbortSignal): Promise<string[]> {
+    return storeOctoImages(this.base, this.token, sources, signal)
+  }
+
+  upload(
+    file: { bytes: Buffer; name: string; mime: string },
+    signal: AbortSignal
+  ): Promise<string> {
+    return uploadOctoAttachment(this.base, this.token, file, signal)
   }
 }

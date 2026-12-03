@@ -6,6 +6,7 @@ export const OCTO_INBOX_OPS = [
   'save',
   'remove',
   'take',
+  'sourceMessageId',
   'ignoreEvent',
   'next',
   'settle',

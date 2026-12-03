@@ -1,13 +1,23 @@
 import Database from '../sqlite/sync-database'
-import type { OctoBindingView } from '../../shared/bots/octo-connector'
+import type { OctoBindingView, OctoReplyLocation } from '../../shared/bots/octo-connector'
 import { octoDeliveryId, type OctoMessage } from './octo-messages'
 
-export type OctoBinding = Omit<OctoBindingView, 'connection' | 'uncertainReplies'> & {
+export type OctoBinding = Omit<
+  OctoBindingView,
+  'connection' | 'uncertainReplies' | 'uncertainReplyLocations'
+> & {
   id: string
   botId: string
   notBefore: number
   sealed: string
 }
+
+type StoredOctoBinding = Omit<OctoBinding, 'groupUserIds'> & {
+  groupUserIds?: string[]
+  senders?: string[]
+  groups?: string[]
+}
+
 export type OctoInboxEntry = {
   deliveryId: string
   message: OctoMessage
@@ -27,7 +37,7 @@ export class OctoInboxStore {
       );
       CREATE TABLE IF NOT EXISTS octo_inbox (
         binding TEXT NOT NULL, delivery_id TEXT NOT NULL, seq INTEGER NOT NULL,
-        timestamp INTEGER NOT NULL, body TEXT, state TEXT NOT NULL,
+        timestamp INTEGER NOT NULL, body TEXT, state TEXT NOT NULL, source_message_id TEXT,
         PRIMARY KEY(binding, delivery_id)
       ) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS octo_inbox_pending ON octo_inbox(binding, state, timestamp, seq);
@@ -36,19 +46,29 @@ export class OctoInboxStore {
         PRIMARY KEY(binding, event_id)
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS octo_reply_attempts (
-        binding TEXT NOT NULL, effect TEXT NOT NULL, state TEXT NOT NULL, receipt TEXT,
+        binding TEXT NOT NULL, effect TEXT NOT NULL, state TEXT NOT NULL, receipt TEXT, target TEXT,
         PRIMARY KEY(binding, effect)
       ) WITHOUT ROWID;`)
+    const inboxColumns = this.db.prepare('PRAGMA table_info(octo_inbox)').all()
+    if (!inboxColumns.some((column) => column.name === 'source_message_id')) {
+      this.db.exec('ALTER TABLE octo_inbox ADD COLUMN source_message_id TEXT')
+    }
+    const attemptColumns = this.db.prepare('PRAGMA table_info(octo_reply_attempts)').all()
+    if (!attemptColumns.some((column) => column.name === 'target')) {
+      this.db.exec('ALTER TABLE octo_reply_attempts ADD COLUMN target TEXT')
+    }
   }
 
   bindings(): OctoBinding[] {
-    return (
-      this.db
-        .prepare('SELECT body FROM octo_bindings')
-        .all()
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: save() serializes OctoBinding into this column.
-        .map((row) => JSON.parse(String(row.body)) as OctoBinding)
-    )
+    return this.db
+      .prepare('SELECT body FROM octo_bindings')
+      .all()
+      .map((row) => {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: save() serializes the binding, with older versions using senders and groups.
+        const stored = JSON.parse(String(row.body)) as StoredOctoBinding
+        const { groupUserIds, senders, groups: _legacyGroups, ...binding } = stored
+        return { ...binding, groupUserIds: groupUserIds ?? senders ?? [] }
+      })
   }
 
   save(binding: OctoBinding): void {
@@ -65,15 +85,25 @@ export class OctoInboxStore {
 
   take(binding: OctoBinding, message: OctoMessage, eligible: boolean): void {
     this.db
-      .prepare(`INSERT OR IGNORE INTO octo_inbox VALUES (?, ?, ?, ?, ?, ?)`)
+      .prepare(`INSERT OR IGNORE INTO octo_inbox
+        (binding, delivery_id, seq, timestamp, body, state, source_message_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .run(
         binding.id,
         octoDeliveryId(binding.id, message),
         message.seq,
         message.timestamp,
         eligible ? JSON.stringify(message) : null,
-        eligible ? 'queued' : 'ignored'
+        eligible ? 'queued' : 'ignored',
+        eligible ? message.id : null
       )
+  }
+
+  sourceMessageId(binding: string, deliveryId: string): string | undefined {
+    const row = this.db
+      .prepare('SELECT source_message_id FROM octo_inbox WHERE binding=? AND delivery_id=?')
+      .get(binding, deliveryId)
+    return typeof row?.source_message_id === 'string' ? row.source_message_id : undefined
   }
 
   ignoreEvent(binding: string, eventId: number): void {
@@ -109,10 +139,15 @@ export class OctoInboxStore {
       .run(state, state, binding, deliveryId)
   }
 
-  beginReply(binding: string, effect: string): 'send' | 'sent' | 'uncertain' | 'refused' {
+  beginReply(
+    binding: string,
+    effect: string,
+    location?: OctoReplyLocation
+  ): 'send' | 'sent' | 'uncertain' | 'refused' {
     const changed = this.db
-      .prepare('INSERT OR IGNORE INTO octo_reply_attempts VALUES (?, ?, ?, NULL)')
-      .run(binding, effect, 'uncertain').changes
+      .prepare(`INSERT OR IGNORE INTO octo_reply_attempts
+        (binding, effect, state, receipt, target) VALUES (?, ?, 'uncertain', NULL, ?)`)
+      .run(binding, effect, location ? JSON.stringify(location) : null).changes
     if (changed) {
       return 'send'
     }
@@ -140,12 +175,24 @@ export class OctoInboxStore {
       .run(state, receipt ?? null, binding, effect)
   }
 
-  uncertain(binding: string): number {
+  uncertain(
+    binding: string
+  ): Pick<OctoBindingView, 'uncertainReplies' | 'uncertainReplyLocations'> {
     const row = this.db
       .prepare(`SELECT COUNT(*) AS count FROM octo_reply_attempts
       WHERE binding=? AND state='uncertain'`)
       .get(binding)
-    return Number(row?.count ?? 0)
+    const locations = this.db
+      .prepare(`SELECT DISTINCT json_extract(target, '$.channelId') AS channel,
+        json_extract(target, '$.messageId') AS message FROM octo_reply_attempts
+        WHERE binding=? AND state='uncertain' AND json_valid(target) LIMIT 10`)
+      .all(binding)
+      .flatMap(({ channel, message }) =>
+        typeof channel === 'string'
+          ? [{ channelId: channel, ...(typeof message === 'string' ? { messageId: message } : {}) }]
+          : []
+      )
+    return { uncertainReplies: Number(row?.count ?? 0), uncertainReplyLocations: locations }
   }
 
   shrinkMemory(): void {

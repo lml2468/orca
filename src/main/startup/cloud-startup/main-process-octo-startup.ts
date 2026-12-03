@@ -13,8 +13,7 @@ const input = lazyZodSchema(() =>
     botId,
     apiUrl: z.string().min(1).max(2048),
     token: z.string().max(512),
-    senders: ids,
-    groups: ids
+    groupUserIds: ids
   })
 )
 
