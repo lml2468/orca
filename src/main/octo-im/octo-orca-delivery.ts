@@ -131,7 +131,7 @@ export class OctoOrcaDelivery {
       await postOctoEffect(
         connection,
         this.inbox,
-        { type: message.channelType, id: message.channelId, replyTo: message.id },
+        { type: message.channelType, id: message.channelId, sourceMessageId: message.id },
         octoReplyEffect(deliveryId, 'accepted'),
         () => ({ type: 1, content: 'Orca 已受理。' }),
         this.publish
@@ -204,8 +204,8 @@ export class OctoOrcaDelivery {
         return true
       }
     }
-    const replyTo = await this.inbox.sourceMessageId(binding.id, effect)
-    const address = { type: channelType, id: channelId, ...(replyTo ? { replyTo } : {}) }
+    const source = await this.inbox.replySource(binding, effect, channelType, channelId)
+    const address = { type: channelType, id: channelId, sourceMessageId: source.messageId }
     const { prose, files } = octoReplyArtifacts(text, effect)
     const sent = await postOctoEffect(
       connection,
@@ -214,7 +214,8 @@ export class OctoOrcaDelivery {
       effect,
       () => ({
         type: 1,
-        content: prose
+        content: prose,
+        ...(result.outcome === 'answered' && source.quote ? { reply: source.quote } : {})
       }),
       this.publish
     )

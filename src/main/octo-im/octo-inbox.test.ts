@@ -21,13 +21,13 @@ const binding: OctoBinding = {
   notBefore: 1806200000
 }
 
-it('keeps a single accepted delivery across transport replay and a database reopen', () => {
+it('retains a scoped quote across a database reopen and a replay without redelivering', () => {
   const inboxPath = join(mkdtempSync(join(tmpdir(), 'orca-octo-inbox-')), 'inbox.sqlite')
   const previous = new Database(inboxPath)
   previous.exec(`
     CREATE TABLE octo_inbox (
       binding TEXT NOT NULL, delivery_id TEXT NOT NULL, seq INTEGER NOT NULL,
-      timestamp INTEGER NOT NULL, body TEXT, state TEXT NOT NULL,
+      timestamp INTEGER NOT NULL, body TEXT, state TEXT NOT NULL, source_message_id TEXT,
       PRIMARY KEY(binding, delivery_id)
     ) WITHOUT ROWID;
     CREATE TABLE octo_reply_attempts (
@@ -35,7 +35,6 @@ it('keeps a single accepted delivery across transport replay and a database reop
       PRIMARY KEY(binding, effect)
     ) WITHOUT ROWID;
   `)
-  previous.close()
   const ws = normalizeOctoMessage(
     {
       messageId: '9007199254740993',
@@ -44,41 +43,62 @@ it('keeps a single accepted delivery across transport replay and a database reop
       channelId: 'alice',
       channelType: 1,
       timestamp: 1806200001,
-      payload: { type: 1, content: 'test' }
+      payload: {
+        type: 1,
+        content: '你好呀',
+        reply: { from_uid: 'bob', payload: { type: 1, content: 'An earlier message' } }
+      }
     },
     binding.robotId
   )!
   const http = fromOctoEvent(
     parseOctoJson(
-      '{"message_id":9007199254740993,"message_seq":42,"from_uid":"alice","timestamp":1806200001,"payload":{"type":1,"content":"test"}}'
+      '{"message_id":9007199254740993,"message_seq":42,"from_uid":"alice","timestamp":1806200001,"payload":{"type":1,"content":"你好呀"}}'
     ),
     binding.robotId
   )!
+  const deliveryId = octoDeliveryId(binding.id, ws)
+  previous
+    .prepare("INSERT INTO octo_inbox VALUES (?, 'legacy', 41, ?, NULL, 'accepted', ?)")
+    .run(binding.id, ws.timestamp, '9007199254740992')
+  previous.close()
 
   const inbox = new OctoInboxStore(inboxPath)
   inbox.take(binding, ws, true)
   expect(inbox.next(binding.id)).toMatchObject({
-    deliveryId: octoDeliveryId(binding.id, ws),
+    deliveryId,
     message: { id: '9007199254740993', channelType: 1, channelId: 'alice' }
   })
-  inbox.settle(binding.id, octoDeliveryId(binding.id, ws), 'accepted')
+  inbox.settle(binding.id, deliveryId, 'accepted')
 
   expect(
-    inbox.beginReply(binding.id, 'a-reply', { channelId: 'alice', messageId: '9007199254740993' })
+    inbox.beginReply(binding.id, deliveryId, { channelId: 'alice', messageId: '9007199254740993' })
   ).toBe('send')
   inbox.dispose()
 
   const reopened = new OctoInboxStore(inboxPath)
   reopened.take(binding, http, true)
   expect(reopened.next(binding.id)).toBeNull()
-  expect(reopened.sourceMessageId(binding.id, octoDeliveryId(binding.id, ws))).toBe(
-    '9007199254740993'
-  )
-  expect(reopened.beginReply(binding.id, 'a-reply')).toBe('uncertain')
+  expect(reopened.replySource(binding, deliveryId, 1, 'alice').quote).toEqual({
+    message_id: '9007199254740993',
+    message_seq: 42,
+    from_uid: 'alice',
+    from_name: '',
+    payload: { type: 1, content: '你好呀' }
+  })
+  expect(reopened.replySource(binding, deliveryId, 5, 'group____thread').quote).toBeUndefined()
+  expect(reopened.replySource(binding, 'legacy', 1, 'alice')).toEqual({
+    messageId: '9007199254740992',
+    quote: undefined
+  })
+  expect(reopened.beginReply(binding.id, deliveryId)).toBe('uncertain')
   expect(reopened.uncertain(binding.id)).toEqual({
     uncertainReplies: 1,
     uncertainReplyLocations: [{ channelId: 'alice', messageId: '9007199254740993' }]
   })
+  reopened.recordReply(binding.id, deliveryId, 'sent', '9007199254740994')
+  expect(reopened.beginReply(binding.id, deliveryId)).toBe('sent')
+  expect(reopened.replySource(binding, deliveryId, 1, 'alice').quote).toBeUndefined()
   reopened.dispose()
 })
 

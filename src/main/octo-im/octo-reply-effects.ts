@@ -3,7 +3,7 @@ import { OctoHttpError, type OctoReply } from './octo-api'
 import type { OctoConnection } from './octo-connection'
 import type { OctoInbox } from './octo-inbox-ops'
 
-export type OctoReplyAddress = { type: number; id: string; replyTo?: string }
+export type OctoReplyAddress = { type: number; id: string; sourceMessageId?: string }
 export type OctoEffectResult = 'sent' | 'refused' | 'uncertain'
 
 export function octoReplyEffect(deliveryId: string, part: string): string {
@@ -23,7 +23,7 @@ export async function postOctoEffect(
   const { binding, api, signal } = connection
   const attempt = await inbox.beginReply(binding.id, effect, {
     channelId: address.id,
-    ...(address.replyTo ? { messageId: address.replyTo } : {})
+    ...(address.sourceMessageId ? { messageId: address.sourceMessageId } : {})
   })
   if (attempt !== 'send') {
     return attempt
@@ -42,14 +42,7 @@ export async function postOctoEffect(
     return 'refused'
   }
   try {
-    const receipt = await api.reply(
-      address.type,
-      address.id,
-      payload,
-      effect,
-      signal,
-      address.replyTo
-    )
+    const receipt = await api.reply(address.type, address.id, payload, effect, signal)
     await inbox.recordReply(binding.id, effect, 'sent', receipt)
     return 'sent'
   } catch (error) {

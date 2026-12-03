@@ -1,6 +1,6 @@
 import Database from '../sqlite/sync-database'
 import type { OctoBindingView, OctoReplyLocation } from '../../shared/bots/octo-connector'
-import { octoDeliveryId, type OctoMessage } from './octo-messages'
+import { octoDeliveryId, octoQuoteSchema, type OctoMessage } from './octo-messages'
 
 export type OctoBinding = Omit<
   OctoBindingView,
@@ -38,6 +38,7 @@ export class OctoInboxStore {
       CREATE TABLE IF NOT EXISTS octo_inbox (
         binding TEXT NOT NULL, delivery_id TEXT NOT NULL, seq INTEGER NOT NULL,
         timestamp INTEGER NOT NULL, body TEXT, state TEXT NOT NULL, source_message_id TEXT,
+        source_quote TEXT,
         PRIMARY KEY(binding, delivery_id)
       ) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS octo_inbox_pending ON octo_inbox(binding, state, timestamp, seq);
@@ -52,6 +53,9 @@ export class OctoInboxStore {
     const inboxColumns = this.db.prepare('PRAGMA table_info(octo_inbox)').all()
     if (!inboxColumns.some((column) => column.name === 'source_message_id')) {
       this.db.exec('ALTER TABLE octo_inbox ADD COLUMN source_message_id TEXT')
+    }
+    if (!inboxColumns.some((column) => column.name === 'source_quote')) {
+      this.db.exec('ALTER TABLE octo_inbox ADD COLUMN source_quote TEXT')
     }
     const attemptColumns = this.db.prepare('PRAGMA table_info(octo_reply_attempts)').all()
     if (!attemptColumns.some((column) => column.name === 'target')) {
@@ -84,26 +88,62 @@ export class OctoInboxStore {
   }
 
   take(binding: OctoBinding, message: OctoMessage, eligible: boolean): void {
+    const { quotePreview, ...body } = message
+    const quote =
+      eligible && quotePreview
+        ? octoQuoteSchema.safeParse({
+            message_id: message.id,
+            message_seq: message.seq,
+            from_uid: message.from,
+            from_name: '',
+            payload: { type: 1, content: quotePreview }
+          }).data
+        : undefined
     this.db
       .prepare(`INSERT OR IGNORE INTO octo_inbox
-        (binding, delivery_id, seq, timestamp, body, state, source_message_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        (binding, delivery_id, seq, timestamp, body, state, source_message_id, source_quote)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(
         binding.id,
         octoDeliveryId(binding.id, message),
         message.seq,
         message.timestamp,
-        eligible ? JSON.stringify(message) : null,
+        eligible ? JSON.stringify(body) : null,
         eligible ? 'queued' : 'ignored',
-        eligible ? message.id : null
+        eligible ? message.id : null,
+        quote
+          ? JSON.stringify({
+              spaceId: message.spaceId ?? binding.spaceId,
+              channelType: message.channelType,
+              channelId: message.channelId,
+              quote
+            })
+          : null
       )
   }
 
-  sourceMessageId(binding: string, deliveryId: string): string | undefined {
+  replySource(
+    binding: Pick<OctoBinding, 'id' | 'spaceId'>,
+    deliveryId: string,
+    channelType: OctoMessage['channelType'],
+    channelId: string
+  ) {
     const row = this.db
-      .prepare('SELECT source_message_id FROM octo_inbox WHERE binding=? AND delivery_id=?')
-      .get(binding, deliveryId)
-    return typeof row?.source_message_id === 'string' ? row.source_message_id : undefined
+      .prepare(`SELECT source_message_id, CASE
+        WHEN state='accepted' AND json_valid(source_quote)
+          AND json_extract(source_quote, '$.spaceId')=?
+          AND json_extract(source_quote, '$.channelType')=?
+          AND json_extract(source_quote, '$.channelId')=?
+        THEN json_extract(source_quote, '$.quote') END AS quote
+        FROM octo_inbox WHERE binding=? AND delivery_id=?`)
+      .get(binding.spaceId, channelType, channelId, binding.id, deliveryId)
+    return {
+      messageId: typeof row?.source_message_id === 'string' ? row.source_message_id : undefined,
+      quote:
+        typeof row?.quote === 'string'
+          ? octoQuoteSchema.safeParse(JSON.parse(row.quote)).data
+          : undefined
+    }
   }
 
   ignoreEvent(binding: string, eventId: number): void {
@@ -134,9 +174,10 @@ export class OctoInboxStore {
     state: 'submitting' | 'accepted' | 'refused' | 'unknown'
   ): void {
     this.db
-      .prepare(`UPDATE octo_inbox SET state=?, body=CASE WHEN ?='submitting' THEN body ELSE NULL END
-      WHERE binding=? AND delivery_id=?`)
-      .run(state, state, binding, deliveryId)
+      .prepare(`UPDATE octo_inbox SET state=?, body=CASE WHEN ?='submitting' THEN body END,
+        source_quote=CASE WHEN ? IN ('submitting','accepted') THEN source_quote END
+        WHERE binding=? AND delivery_id=?`)
+      .run(state, state, state, binding, deliveryId)
   }
 
   beginReply(
@@ -173,6 +214,10 @@ export class OctoInboxStore {
     this.db
       .prepare('UPDATE octo_reply_attempts SET state=?, receipt=? WHERE binding=? AND effect=?')
       .run(state, receipt ?? null, binding, effect)
+    this.db
+      .prepare(`UPDATE octo_inbox SET source_quote=NULL WHERE binding=? AND delivery_id=?
+        AND source_quote IS NOT NULL`)
+      .run(binding, effect)
   }
 
   uncertain(

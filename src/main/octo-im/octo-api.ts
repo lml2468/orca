@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { readOctoBody, storeOctoImages, uploadOctoAttachment } from './octo-attachments'
-import { parseOctoEvents, parseOctoJson } from './octo-messages'
+import { parseOctoEvents, parseOctoJson, type OctoQuote } from './octo-messages'
 import { parseRetryAfterMs } from './octo-retry-after'
 
 const uid = lazyZodSchema(() => z.string().min(1).max(256))
@@ -29,7 +29,7 @@ export class OctoHttpError extends Error {
 }
 
 export type OctoReply =
-  | { type: 1; content: string }
+  | { type: 1; content: string; reply?: OctoQuote }
   | { type: 8; url: string; name: string; size: number }
 
 export function octoApiUrl(value: string): string {
@@ -138,13 +138,12 @@ export class OctoApi {
     channelId: string,
     payload: OctoReply,
     effect: string,
-    signal: AbortSignal,
-    replyTo?: string
+    signal: AbortSignal
   ) {
     const value = await this.request('/v1/bot/sendMessage', signal, {
       channel_id: channelId,
       channel_type: channelType,
-      payload: { ...payload, ...(replyTo ? { reply: { message_id: replyTo } } : {}) },
+      payload,
       client_msg_no: effect
     })
     return String(receipt.parse(value).message_id)

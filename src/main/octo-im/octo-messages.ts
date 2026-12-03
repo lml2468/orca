@@ -4,9 +4,13 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { ImMessage } from './wukong-connection'
 
 const withinId = lazyZodSchema(() => z.string().trim().min(1).max(256))
-const id = lazyZodSchema(() =>
-  z.union([z.string().regex(/^[1-9][0-9]{0,19}$/), z.number().int().positive()]).transform(String)
+const decimalId = lazyZodSchema(() =>
+  z
+    .string()
+    .regex(/^[1-9][0-9]{0,19}$/)
+    .refine((value) => value.length < 20 || value <= '18446744073709551615')
 )
+const id = lazyZodSchema(() => z.union([decimalId, z.number().int().positive()]).transform(String))
 const wireMessage = lazyZodSchema(() =>
   z.object({
     message_id: id,
@@ -58,6 +62,17 @@ const quotedMessage = lazyZodSchema(() =>
     payload: z.object({ type: z.literal(1).optional(), content: z.string().trim().min(1) })
   })
 )
+const quoteTextLimit = 4000
+export const octoQuoteSchema = lazyZodSchema(() =>
+  z.object({
+    message_id: decimalId,
+    message_seq: z.number().int().min(1).max(0xffffffff),
+    from_uid: withinId,
+    from_name: z.string().max(256),
+    payload: z.object({ type: z.literal(1), content: z.string().trim().min(1).max(quoteTextLimit) })
+  })
+)
+export type OctoQuote = z.infer<typeof octoQuoteSchema>
 const address = lazyZodSchema(() =>
   z.tuple([z.uuid(), z.union([z.literal(1), z.literal(2), z.literal(5)]), withinId])
 )
@@ -73,6 +88,7 @@ export type OctoMessage = {
   spaceId?: string
   mentioned: boolean
   imageUrls?: string[]
+  quotePreview?: string
   quotedText?: string
   quotedBy?: string
 }
@@ -139,7 +155,7 @@ export function normalizeOctoMessage(msg: ImMessage, robotId: string): OctoMessa
     channelType: msg.channelType,
     timestamp: msg.timestamp,
     ...body,
-    ...(quote.success ? { quotedText: quote.data.payload.content.slice(0, 4000) } : {}),
+    ...(quote.success ? { quotedText: quote.data.payload.content.slice(0, quoteTextLimit) } : {}),
     ...(quote.success && quote.data.from_uid ? { quotedBy: quote.data.from_uid } : {}),
     ...(space_id ? { spaceId: space_id } : {}),
     mentioned: Boolean(
@@ -150,7 +166,7 @@ export function normalizeOctoMessage(msg: ImMessage, robotId: string): OctoMessa
 
 function messageBody(
   data: z.infer<typeof payload>
-): Pick<OctoMessage, 'text' | 'imageUrls'> | null {
+): Pick<OctoMessage, 'text' | 'imageUrls' | 'quotePreview'> | null {
   let text = typeof data.content === 'string' ? data.content.trim() : ''
   const images: string[] = []
   if (data.type === 2) {
@@ -185,7 +201,11 @@ function messageBody(
   if ((!text && !images.length) || text.length > 32768) {
     return null
   }
-  return { text: text || '[Image attached]', ...(images.length ? { imageUrls: images } : {}) }
+  return {
+    text: text || '[Image attached]',
+    ...(text ? { quotePreview: text.slice(0, quoteTextLimit).toWellFormed() } : {}),
+    ...(images.length ? { imageUrls: images } : {})
+  }
 }
 
 export function octoConversation(bindingId: string, msg: OctoMessage) {
