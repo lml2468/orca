@@ -30848,6 +30848,32 @@
       "removeServer": "移除 {{server}}",
       "search": "搜索已配对的服务器",
       "tooltip": "这些服务器上的 bot 和智能体可以向 {{name}} 提问，无需每次征得你的同意"
+    },
+    "octo": {
+      "chat": "Octo 会话",
+      "connecting": "正在连接",
+      "recovering": "正在补收消息",
+      "connected": "已连接",
+      "offline": "离线",
+      "credentials": "检查凭据",
+      "paused": "已暂停",
+      "title": "Octo",
+      "uncertain": "部分回复可能已经发出。请查看原 Octo 会话。",
+      "apiUrl": "Octo API 地址",
+      "token": "User Bot 令牌",
+      "keepToken": "留空以保留当前令牌",
+      "tokenPlaceholder": "bf_…",
+      "senders": "其他获准的 Octo 用户 ID",
+      "sendersHelp": "所有者和这些用户可按现有本地权限运行 Orca Bot。多个 ID 用逗号分隔。",
+      "groups": "获准的 Octo 群 ID",
+      "groupsHelp": "留空时仅接收私聊。群和话题中的回复会向对应会话成员显示。",
+      "save": "保存连接",
+      "cancel": "取消",
+      "edit": "编辑连接",
+      "connect": "连接 Octo",
+      "resume": "恢复",
+      "pause": "暂停",
+      "disconnect": "断开连接"
     }
   },
   "speechModelUpdate": {

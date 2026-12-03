@@ -107,6 +107,7 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithTer
     markApprovalReported: (approvalId) => this.terminalWorkerApprovals.markReported(approvalId)
   })
 
+  octoRepliesFilled?: () => void
   private readonly externalConversations = installExternalConversations(this.store, this)
 
   // The sidebar feed's activity facts already announce row changes when it is on.

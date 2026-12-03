@@ -76,3 +76,11 @@ export function runtimeNoteToChat(
       automationResultNoteBody(note)
     )
 }
+
+export function runtimeNoteToRun(runtime: OrcaRuntimeService) {
+  return async (sessionId: string, noteId: string, text: string) =>
+    writeStructuredAgentSessionOrcaNote(await requireStructuredHost(runtime), sessionId, noteId, {
+      kind: 'status',
+      text
+    })
+}

@@ -106,6 +106,7 @@ function ChatIcon({ chat, badgeSize }: { chat: LeadingChat; badgeSize?: number }
           {defs}
         </CalendarClock>
       )
+    case 'octo':
     case 'side':
       return (
         <MessageSquare size={LUCIDE_SIZE} color={colors.textSecondary} mask={mask}>

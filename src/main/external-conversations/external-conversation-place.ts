@@ -15,6 +15,9 @@ export function conversationPlaceLabel(
   source: ConnectorSource,
   place: ConnectorAsker['place']
 ): string | null {
+  if (source === 'octo') {
+    return place.kind === 'direct_message' ? `DM · ${place.id}` : place.id
+  }
   if (place.kind === 'direct_message' || place.kind === 'group_message') {
     return null
   }

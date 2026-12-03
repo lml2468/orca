@@ -13,6 +13,7 @@ import {
   BotComposioProblemRow
 } from '@/components/bots/composio/BotComposioAppRow'
 import { useWebhooksConnector } from '@/components/bots/webhooks/use-webhooks-connector'
+import { OctoConnectorCard } from '@/components/bots/OctoConnectorCard'
 import { Button } from '@/components/ui/button'
 import { BotGitHubCard } from '@/components/bots/github/BotGitHubCard'
 import { BotGoogleCard } from '@/components/bots/google/BotGoogleCard'
@@ -147,6 +148,8 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
       openBotConnectorPage(null)
     }
   }
+  const octoApi = (bot.hostId ?? 'local') === 'local' ? window.api.octoConnector : undefined
+  const octo = octoApi ? <OctoConnectorCard key={bot.id} api={octoApi} botId={bot.id} /> : null
   return (
     <AddConnectorButton
       bot={bot}
@@ -155,6 +158,7 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
           <section className="flex flex-col gap-0.5">
             <BotConnectorsHostNotice bot={bot} />
             <NoConnectors bot={bot} onAdd={open} />
+            {octo}
           </section>
         ) : (
           <section className="flex flex-col gap-0.5" onKeyDown={onKeyDown}>
@@ -174,6 +178,7 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
                 <BotConnectorsHostNotice bot={bot} />
               </>
             ) : null}
+            {page === null && octo}
             {/* The same rows either way, so a page and its dialogs keep their state. */}
             <div
               data-page={page !== null}

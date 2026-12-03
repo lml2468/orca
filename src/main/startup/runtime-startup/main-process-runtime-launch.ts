@@ -1,3 +1,4 @@
+import { startDesktopOctoConnector } from '../cloud-startup/main-process-octo-startup'
 import { app, type BrowserWindow } from 'electron'
 import { findBundledWebClientRoot } from '../../../shared/web-client/bundled-web-client-root'
 import {
@@ -170,6 +171,9 @@ async function launchDesktopMode(
   await state.initialProxyApplicationReady
   // Apply persisted proxy before the push gateway's first request.
   startDesktopPushService(runtimeRpc)
+  void startDesktopOctoConnector().catch((error) =>
+    console.warn('[octo] could not start connector', error)
+  )
   // Request macOS notification permission after reveal or the maximized window can hide it.
   win.once('show', () => {
     // Await i18n so the one-time prompt is not stuck in the English fallback.
