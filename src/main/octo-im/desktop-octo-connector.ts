@@ -9,6 +9,7 @@ import { OctoApi, octoApiUrl } from './octo-api'
 import { OctoConnection, type OctoConnectionState } from './octo-connection'
 import type { OctoInbox, OctoBinding } from './octo-inbox-ops'
 import { OctoOrcaDelivery, drainOctoDelivery } from './octo-orca-delivery'
+import { watchOctoTyping } from './octo-typing'
 import { onStructuredAgentSessionHostChanged } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
@@ -22,7 +23,6 @@ export class DesktopOctoConnector {
   private readonly work = new Map<string, { again: boolean }>()
   private readonly updates = new Map<string, Promise<unknown>>()
   private readonly releaseWatches: (() => void)[]
-  private releaseConversationWatch: (() => void) | null = null
   private closed = false
 
   constructor(
@@ -224,7 +224,6 @@ export class DesktopOctoConnector {
   close(): void {
     this.closed = true
     this.releaseWatches.forEach((release) => release())
-    this.releaseConversationWatch?.()
     delete this.runtime.octoRepliesFilled
     this.fence()
   }
@@ -251,10 +250,6 @@ export class DesktopOctoConnector {
         this.connect(binding)
       }
     }
-    if (this.connections.size === 0 && this.releaseConversationWatch) {
-      this.releaseConversationWatch()
-      this.releaseConversationWatch = null
-    }
   }
 
   private connect(binding: OctoBinding): void {
@@ -269,7 +264,6 @@ export class DesktopOctoConnector {
       this.state(binding.botId, 'needs_credentials')
       return
     }
-    this.releaseConversationWatch ??= seam.watchLocal(this.host, () => undefined)
     const connection = new OctoConnection(binding, token, {
       inbox: this.inbox,
       isActive: () =>
@@ -281,13 +275,20 @@ export class DesktopOctoConnector {
         }
       }
     })
+    const releaseWatch = seam.watchLocal(this.host, watchOctoTyping(connection, seam))
     this.connections.set(binding.botId, connection)
-    void connection.run().catch(() => {
-      if (this.connections.get(binding.botId) === connection) {
-        this.connections.delete(binding.botId)
-        this.state(binding.botId, 'offline')
-      }
-    })
+    void connection
+      .run()
+      .catch(() => {
+        if (this.connections.get(binding.botId) === connection) {
+          this.connections.delete(binding.botId)
+          this.state(binding.botId, 'offline')
+        }
+      })
+      .finally(() => {
+        connection.close()
+        releaseWatch()
+      })
   }
 
   private wakeAll(): void {

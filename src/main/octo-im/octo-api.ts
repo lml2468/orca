@@ -99,6 +99,17 @@ export class OctoApi {
     }
   }
 
+  async heartbeat(signal: AbortSignal): Promise<void> {
+    await this.request('/v1/bot/heartbeat', signal, {})
+  }
+
+  async typing(channelType: number, channelId: string, signal: AbortSignal): Promise<void> {
+    await this.request('/v1/bot/typing', signal, {
+      channel_id: channelId,
+      channel_type: channelType
+    })
+  }
+
   async human(uid: string, space: string, signal: AbortSignal) {
     try {
       const value = await this.request(

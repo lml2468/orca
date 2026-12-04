@@ -14,6 +14,7 @@ import { WukongConnection } from './wukong-connection'
 
 export const OCTO_REQUEST_LIFETIME = 24 * 60 * 60
 const RECOVERY_PAGES = 20
+const BOT_HEARTBEAT_MS = 30_000
 
 export type OctoConnectionState = OctoBindingView['connection']
 
@@ -52,7 +53,7 @@ export class OctoConnection {
   private readonly stop = new AbortController()
   readonly signal = this.stop.signal
   private socket: WukongConnection | null = null
-  private ready = false
+  private readySignal: AbortSignal | null = null
 
   constructor(
     readonly binding: OctoBinding,
@@ -63,7 +64,13 @@ export class OctoConnection {
   }
 
   get canDispatch(): boolean {
-    return this.ready && !this.signal.aborted && this.deps.isActive()
+    return this.dispatchSignal !== null
+  }
+
+  get dispatchSignal(): AbortSignal | null {
+    return this.readySignal && !this.readySignal.aborted && this.deps.isActive()
+      ? this.readySignal
+      : null
   }
 
   close(): void {
@@ -111,6 +118,23 @@ export class OctoConnection {
     }
   }
 
+  private async heartbeat(signal: AbortSignal): Promise<void> {
+    while (!signal.aborted && this.deps.isActive()) {
+      let wait = BOT_HEARTBEAT_MS
+      try {
+        await this.api.heartbeat(signal)
+      } catch (error) {
+        if (error instanceof OctoHttpError) {
+          if (error.status === 401) {
+            throw error
+          }
+          wait = Math.max(wait, error.retryAfterMs)
+        }
+      }
+      await delay(Math.min(2 ** 31 - 1, wait), undefined, { signal, ref: false })
+    }
+  }
+
   async run(): Promise<void> {
     let failures = 0
     while (!this.signal.aborted && this.deps.isActive()) {
@@ -144,11 +168,11 @@ export class OctoConnection {
         this.deps.onState('recovering')
         await this.recover(signal)
         signal.throwIfAborted()
-        this.ready = true
+        this.readySignal = signal
         failures = 0
         this.deps.onState('connected')
         this.deps.onReady()
-        await delay(2 ** 30, undefined, { signal })
+        await this.heartbeat(signal)
       } catch (error) {
         if (this.signal.aborted) {
           return
@@ -165,7 +189,7 @@ export class OctoConnection {
         this.deps.onState('offline')
         failures++
       } finally {
-        this.ready = false
+        this.readySignal = null
         session.abort()
         await this.socket.close()
         this.socket = null
