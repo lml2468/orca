@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { readOctoBody, storeOctoImages, uploadOctoAttachment } from './octo-attachments'
-import { parseOctoEvents, parseOctoJson, type OctoQuote } from './octo-messages'
+import { parseOctoEvents, parseOctoJson, type OctoQuoteSource } from './octo-messages'
 import { parseRetryAfterMs } from './octo-retry-after'
 
 const uid = lazyZodSchema(() => z.string().min(1).max(256))
@@ -13,6 +13,9 @@ const groupList = lazyZodSchema(() =>
   z.array(z.object({ group_no: uid, space_id: uid })).nullable()
 )
 const groupMembers = lazyZodSchema(() => z.array(z.object({ uid })).nullable())
+const quoteAuthors = lazyZodSchema(() =>
+  z.object({ users: z.array(z.object({ uid, name: z.string().trim().min(1).max(256) })) })
+)
 const receipt = lazyZodSchema(() =>
   z.object({
     message_id: z.union([z.string().regex(/^[1-9][0-9]{0,19}$/), z.number().int().positive()])
@@ -29,7 +32,7 @@ export class OctoHttpError extends Error {
 }
 
 export type OctoReply =
-  | { type: 1; content: string; reply?: OctoQuote }
+  | { type: 1; content: string; reply?: OctoQuoteSource & { from_name: string } }
   | { type: 8; url: string; name: string; size: number }
 
 export function octoApiUrl(value: string): string {
@@ -96,6 +99,17 @@ export class OctoApi {
     }
   }
 
+  async heartbeat(signal: AbortSignal): Promise<void> {
+    await this.request('/v1/bot/heartbeat', signal, {})
+  }
+
+  async typing(channelType: number, channelId: string, signal: AbortSignal): Promise<void> {
+    await this.request('/v1/bot/typing', signal, {
+      channel_id: channelId,
+      channel_type: channelType
+    })
+  }
+
   async human(uid: string, space: string, signal: AbortSignal) {
     try {
       const value = await this.request(
@@ -130,6 +144,29 @@ export class OctoApi {
         return false
       }
       throw error
+    }
+  }
+
+  async textReply(
+    content: string,
+    signal: AbortSignal,
+    quote?: OctoQuoteSource
+  ): Promise<OctoReply> {
+    const payload = { type: 1 as const, content }
+    if (!quote) {
+      return payload
+    }
+    try {
+      const directorySignal = AbortSignal.any([signal, AbortSignal.timeout(2_000)])
+      const value = await this.request('/v1/bot/users/batch', directorySignal, {
+        uids: [quote.from_uid]
+      })
+      const author = quoteAuthors
+        .safeParse(value)
+        .data?.users.find((user) => user.uid === quote.from_uid)
+      return author ? { ...payload, reply: { ...quote, from_name: author.name } } : payload
+    } catch {
+      return payload
     }
   }
 

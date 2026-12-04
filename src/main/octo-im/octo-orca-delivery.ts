@@ -212,11 +212,7 @@ export class OctoOrcaDelivery {
       this.inbox,
       address,
       effect,
-      () => ({
-        type: 1,
-        content: prose,
-        ...(result.outcome === 'answered' && source.quote ? { reply: source.quote } : {})
-      }),
+      () => api.textReply(prose, signal, result.outcome === 'answered' ? source.quote : undefined),
       this.publish
     )
     if (sent !== 'sent' || !files.length) {

@@ -1,6 +1,6 @@
 import Database from '../sqlite/sync-database'
 import type { OctoBindingView, OctoReplyLocation } from '../../shared/bots/octo-connector'
-import { octoDeliveryId, octoQuoteSchema, type OctoMessage } from './octo-messages'
+import { octoDeliveryId, octoQuoteSourceSchema, type OctoMessage } from './octo-messages'
 
 export type OctoBinding = Omit<
   OctoBindingView,
@@ -91,11 +91,10 @@ export class OctoInboxStore {
     const { quotePreview, ...body } = message
     const quote =
       eligible && quotePreview
-        ? octoQuoteSchema.safeParse({
+        ? octoQuoteSourceSchema.safeParse({
             message_id: message.id,
             message_seq: message.seq,
             from_uid: message.from,
-            from_name: '',
             payload: { type: 1, content: quotePreview }
           }).data
         : undefined
@@ -141,7 +140,7 @@ export class OctoInboxStore {
       messageId: typeof row?.source_message_id === 'string' ? row.source_message_id : undefined,
       quote:
         typeof row?.quote === 'string'
-          ? octoQuoteSchema.safeParse(JSON.parse(row.quote)).data
+          ? octoQuoteSourceSchema.safeParse(JSON.parse(row.quote)).data
           : undefined
     }
   }
