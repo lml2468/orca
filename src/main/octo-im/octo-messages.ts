@@ -63,16 +63,15 @@ const quotedMessage = lazyZodSchema(() =>
   })
 )
 const quoteTextLimit = 4000
-export const octoQuoteSchema = lazyZodSchema(() =>
+export const octoQuoteSourceSchema = lazyZodSchema(() =>
   z.object({
     message_id: decimalId,
     message_seq: z.number().int().min(1).max(0xffffffff),
     from_uid: withinId,
-    from_name: z.string().max(256),
     payload: z.object({ type: z.literal(1), content: z.string().trim().min(1).max(quoteTextLimit) })
   })
 )
-export type OctoQuote = z.infer<typeof octoQuoteSchema>
+export type OctoQuoteSource = z.infer<typeof octoQuoteSourceSchema>
 const address = lazyZodSchema(() =>
   z.tuple([z.uuid(), z.union([z.literal(1), z.literal(2), z.literal(5)]), withinId])
 )

@@ -83,7 +83,6 @@ it('retains a scoped quote across a database reopen and a replay without redeliv
     message_id: '9007199254740993',
     message_seq: 42,
     from_uid: 'alice',
-    from_name: '',
     payload: { type: 1, content: '你好呀' }
   })
   expect(reopened.replySource(binding, deliveryId, 5, 'group____thread').quote).toBeUndefined()
