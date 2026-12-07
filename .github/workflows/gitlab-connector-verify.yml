@@ -16,7 +16,6 @@ on:
       - src/main/sqlite/**
       - src/shared/schema/lazy-zod-schema.ts
   push:
-    branches: [main]
     paths:
       - .github/workflows/gitlab-connector-verify.yml
       - cloud/apps/gitlab-connector/**
