@@ -327,7 +327,13 @@ applies the versioned stage rules on its Orca runtime. It sends a summary to its
 Orca chat. Use `orcad gitlab-triage results <hook-id>` for the full results.
 Run `orcad gitlab-triage preview <hook-id> <issue-iid>` with the same profile
 and binding file while the Host is running to assess one Issue without saving
-a triage result or moving the feed cursor. Export the Bot's templates with
+a triage result or moving the feed cursor. For a stage marked
+`awaiting_confirmation`, a local Host operator can run
+`orcad gitlab-triage confirm <hook-id> <issue-iid> <stage> <confirmation-revision>`
+with the current revision from `results`. The command checks the live Issue and
+records the OS account and time on the Host. Known pending changes suppress the
+previous decision, and later evidence changes expire approvals for affected stages.
+Export the Bot's templates with
 `orcad gitlab-triage templates <directory>`.
 
 Live triage requires an existing, enabled Bot on the Host. Pause the Bot in Orca
@@ -337,8 +343,9 @@ it durably accepts a delivery into its local queue. Assessment and Bot-chat
 notifications can resume separately after a restart. Run
 `orcad gitlab-triage status <hook-id>` to inspect the backlog and failed
 deliveries. Run `orcad gitlab-triage retry <hook-id> <sequence>` to requeue a
-failed delivery after investigating the cause. This workflow is read-only in
-GitLab.
+failed delivery after investigating the cause. Run the Connector's local
+`reconcile <hook-id> <issue-iid>` command for a change GitLab did not deliver,
+such as a removed note. This workflow is read-only in GitLab.
 
 For the first internal project, verify GitLab can deliver an Issue Hook and a
 Note Hook to the Connector over HTTPS. Confirm the Orca runtime can read the

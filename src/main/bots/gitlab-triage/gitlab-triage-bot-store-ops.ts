@@ -2,6 +2,8 @@ import type { GitLabTriageBotStore } from './gitlab-triage-bot-store'
 
 export const GITLAB_TRIAGE_BOT_OPS = [
   'cursor',
+  'checkpoint',
+  'markFeedCheckpoint',
   'snapshot',
   'accept',
   'nextDelivery',
@@ -11,6 +13,7 @@ export const GITLAB_TRIAGE_BOT_OPS = [
   'finishNotification',
   'deliveryStatus',
   'retryDelivery',
+  'confirmStage',
   'results'
 ] as const satisfies readonly (keyof GitLabTriageBotStore)[]
 

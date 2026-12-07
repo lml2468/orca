@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { userInfo } from 'node:os'
 import { BotsDbWorkerClient } from '../../bots/db-worker/bots-db-worker-client'
 import {
   gitLabTriageBotConfigurations,
@@ -14,6 +15,8 @@ const USAGE = `Usage:
   orcad gitlab-triage results <hook-id>            Read recent Bot assessments.
   orcad gitlab-triage status <hook-id>             Read the Host delivery cursor and backlog.
   orcad gitlab-triage retry <hook-id> <sequence>   Requeue a failed Host delivery.
+  orcad gitlab-triage confirm <hook-id> <issue-iid> <stage> <revision>
+                                                   Confirm reviewed evidence as the local Host operator.
   orcad gitlab-triage list                         List historical Host project bindings.
   orcad gitlab-triage inbox <hook-id>              Read historical Host deliveries.
   orcad gitlab-triage actions <hook-id>            Read historical Host writeback outcomes.
@@ -63,6 +66,47 @@ export async function runOrcadGitLabTriageCommand(args: string[]): Promise<void>
     return
   }
   const userDataPath = resolveUserDataPath()
+  if (command === 'confirm') {
+    const [stage, revision] = args.slice(3)
+    const issueIid = Number(iid)
+    if (
+      args.length !== 5 ||
+      !hookId ||
+      !iid ||
+      !/^[1-9]\d*$/.test(iid) ||
+      !Number.isSafeInteger(issueIid) ||
+      !stage ||
+      !/^[a-z_]{1,64}$/.test(stage) ||
+      !revision ||
+      !/^[a-f0-9]{64}$/.test(revision)
+    ) {
+      throw new Error(USAGE)
+    }
+    const configs = await gitLabTriageBotConfigurations(process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG)
+    const config = configs.find((entry) => entry.hookId === hookId)
+    if (!config) {
+      throw new Error('Stage confirmation requires a configured Host binding')
+    }
+    const { readGitLabTriageWitness } =
+      await import('../../bots/gitlab-triage/gitlab-triage-feed-client')
+    const witness = await readGitLabTriageWitness(config, issueIid, AbortSignal.timeout(38_000))
+    if (!witness) {
+      throw new Error('The reviewed Issue evidence is no longer visible')
+    }
+    const worker = BotsDbWorkerClient.forCommand()
+    try {
+      const confirmed = await worker
+        .gitLabTriageBot(userDataPath)
+        .confirmStage(config, issueIid, stage, revision, userInfo().username, witness)
+      if (!confirmed) {
+        throw new Error('The current evidence revision is not awaiting this confirmation')
+      }
+      console.log(JSON.stringify({ issueIid, stage, revision, confirmed }))
+    } finally {
+      worker.dispose()
+    }
+    return
+  }
   if (command === 'preview') {
     if (
       !hookId ||

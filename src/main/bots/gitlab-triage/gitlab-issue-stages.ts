@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import {
@@ -27,6 +28,7 @@ type StageResult = {
   id: string
   status: 'ready' | 'blocked' | 'waiting_for_previous_stage' | 'awaiting_confirmation'
   blockers: Blocker[]
+  confirmationRevision?: string
 }
 
 export type GitLabIssueStageDecision =
@@ -90,11 +92,10 @@ export function decideGitLabIssueStages(
   if (!parsed.success) {
     return { status: 'manual_review', reason: 'invalid_model_output' }
   }
-  const extracted = parsed.data
-  if (extracted.kind === 'unknown') {
+  const { kind, facts, conditions, classificationEvidence } = parsed.data
+  if (kind === 'unknown') {
     return { status: 'manual_review', reason: 'classification_uncertain' }
   }
-  const { kind, facts, conditions, classificationEvidence } = extracted
   const rule = GITLAB_ISSUE_RULES[kind]
   const { documents, coverage } = modelEvidence(input)
   const sources = new Map(documents.map(({ source, text }) => [source, text]))
@@ -195,10 +196,20 @@ export function decideGitLabIssueStages(
       .map((condition) => [condition.condition, condition])
   )
   const stages: StageResult[] = []
+  const requiredFacts = new Set<string>()
+  const requiredConditions = new Set<string>()
   for (const stage of rule.stages) {
     const blockers: Blocker[] = []
     for (const requirement of stage.requires) {
+      const alternatives =
+        typeof requirement === 'string'
+          ? [requirement]
+          : 'any' in requirement
+            ? requirement.any
+            : [requirement.field]
+      alternatives.forEach((field) => requiredFacts.add(field))
       if (typeof requirement !== 'string' && 'when' in requirement) {
+        requiredConditions.add(requirement.when)
         const condition = conditionById.get(requirement.when)
         if (!condition) {
           blockers.push({
@@ -214,12 +225,6 @@ export function decideGitLabIssueStages(
         }
       }
 
-      const alternatives =
-        typeof requirement === 'string'
-          ? [requirement]
-          : 'any' in requirement
-            ? requirement.any
-            : [requirement.field]
       if (!alternatives.some((field) => fields[field]?.state === 'present')) {
         const state = alternatives.some((field) => fields[field]?.state === 'uncertain')
           ? 'uncertain'
@@ -228,6 +233,23 @@ export function decideGitLabIssueStages(
       }
     }
     const previous = stages.at(-1)
+    const confirmationRevision =
+      stage.confirmation && blockers.length === 0
+        ? createHash('sha256')
+            .update(
+              JSON.stringify([
+                GITLAB_ISSUE_RULE_VERSION,
+                kind,
+                stage.id,
+                [...requiredFacts].map((field) => [field, fields[field]]),
+                [...requiredConditions].map((condition) => [
+                  condition,
+                  conditionById.get(condition)
+                ])
+              ])
+            )
+            .digest('hex')
+        : undefined
     stages.push({
       id: stage.id,
       status:
@@ -238,15 +260,16 @@ export function decideGitLabIssueStages(
             : stage.confirmation
               ? 'awaiting_confirmation'
               : 'ready',
-      blockers
+      blockers,
+      ...(confirmationRevision ? { confirmationRevision } : {})
     })
   }
 
   const routeReady = stages.find(({ id }) => id === rule.routeAt)?.status === 'ready'
-  const area = input.context.policy.areaLabels.some(({ area }) => area === extracted.area)
-    ? extracted.area
+  const area = input.context.policy.areaLabels.some(({ area }) => area === parsed.data.area)
+    ? parsed.data.area
     : null
-  const duplicates = extracted.duplicates.filter(({ issueIid }) =>
+  const duplicates = parsed.data.duplicates.filter(({ issueIid }) =>
     input.context.candidates.some(({ iid }) => iid === issueIid)
   )
   const labels = decideGitLabTriage(

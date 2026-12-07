@@ -290,25 +290,33 @@ it('blocks a stage when review rejects an exact excerpt as evidence for the requ
     async (request) => {
       const prompt: {
         phase: string
-        field?: string
+        targets?: { name: string; field?: string }[]
         evidence: { id: number; text: string }[]
       } = JSON.parse(request.messages[1].content)
-      const claim = {
+      if (prompt.phase === 'classification') {
+        return { purpose: 'clarify_rule', ref: 1, contrastRef: null }
+      }
+      const claims: Record<string, string> = {
         question: 'Can I change routing?',
         useCase: 'change routing',
         answerSource: 'The routing guide documents the rules.'
-      }[prompt.field ?? '']
-      const entry = prompt.evidence.find((excerpt) => claim && excerpt.text.includes(claim))
-      const proof = entry
-        ? { verdict: 'supported', ref: entry.id, quote: claim }
-        : prompt.field === 'answerRecord'
-          ? { verdict: 'supported', ref: 1, quote: 'Maintainers can change routing.' }
-          : prompt.field
-            ? { verdict: 'insufficient', ref: null, quote: null }
-            : { verdict: 'applies', ref: 2, quote: 'Routing permissions vary by role.' }
-      return prompt.phase === 'classification'
-        ? { purpose: 'clarify_rule', ref: 1, contrastRef: null }
-        : { reason: '', ...proof }
+      }
+      return {
+        area: null,
+        duplicates: [],
+        proofs: Object.fromEntries(
+          prompt.targets?.map(({ name, field }) => {
+            const claim = claims[field ?? '']
+            const entry = prompt.evidence.find((excerpt) => claim && excerpt.text.includes(claim))
+            const proof = entry
+              ? { verdict: 'supported', ref: entry.id, quote: claim }
+              : field
+                ? { verdict: 'insufficient', ref: null, quote: null }
+                : { verdict: 'applies', ref: 2, quote: 'Routing permissions vary by role.' }
+            return [name, { reason: '', ...proof }]
+          }) ?? []
+        )
+      }
     },
     input,
     AbortSignal.timeout(3_000)

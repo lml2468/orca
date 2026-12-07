@@ -102,19 +102,38 @@ for (const fixture of fixtures) {
       const unused = new Set(Object.keys(snapshot))
       const extracted = await analyzeGitLabIssueStages(
         async ({ messages }) => {
-          const { phase, kind, field, condition } = JSON.parse(messages[1].content)
-          const request = [phase, kind, field ?? condition].filter(Boolean).join(':')
-          expect(unused.delete(request), `recorded model reply for ${request}`).toBe(true)
+          const { phase, kind, targets } = JSON.parse(messages[1].content)
+          const take = (request: string) => {
+            expect(unused.delete(request), `recorded model reply for ${request}`).toBe(true)
+            return snapshot[request]
+          }
           if (phase === 'classification') {
             // The historical recording predates separate purpose and defect-evidence keys.
-            const { kind: recorded, ref } = priorClassification.parse(snapshot[request])
+            const { kind: recorded, ref } = priorClassification.parse(take('classification'))
             return {
               purpose: recordedPurpose[recorded],
               ref,
               contrastRef: recorded === 'bug' ? ref : null
             }
           }
-          return snapshot[request]
+          const advice = unused.has(`advice:${kind}`) ? take(`advice:${kind}`) : undefined
+          return {
+            ...z.object({ area: z.unknown(), duplicates: z.unknown() }).safeParse(advice).data,
+            proofs: Object.fromEntries(
+              z
+                .array(z.object({ name: z.string() }))
+                .parse(targets)
+                .map(({ name }) => {
+                  const request = `verify:${kind}:${name}`
+                  return [
+                    name,
+                    unused.has(request)
+                      ? take(request)
+                      : { verdict: 'insufficient', ref: null, quote: null, reason: '' }
+                  ]
+                })
+            )
+          }
         },
         input,
         AbortSignal.timeout(5_000)

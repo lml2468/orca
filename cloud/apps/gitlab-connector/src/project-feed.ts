@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../src/shared/schema/lazy-zod-schema'
@@ -5,8 +6,9 @@ import {
   GITLAB_RECEIPT_MIGRATION,
   GitLabProjectReceipts,
   type Binding
-} from '../../../../src/main/gitlab/triage/gitlab-project-receipts'
-import { gitLabTriageSecretDigest } from '../../../../src/main/gitlab/triage/gitlab-triage-receiver'
+} from '../../../../src/shared/gitlab-feed/gitlab-project-receipts'
+import { gitLabStoredEvent } from '../../../../src/shared/gitlab-feed/gitlab-triage-event'
+import { gitLabTriageSecretDigest } from '../../../../src/shared/gitlab-feed/gitlab-triage-receiver'
 
 const MIGRATIONS = [
   GITLAB_RECEIPT_MIGRATION,
@@ -32,9 +34,9 @@ const consumer = lazyZodSchema(() =>
   })
 )
 
-export class GitLabProjectFeed extends GitLabProjectReceipts {
+export class GitLabProjectFeed extends GitLabProjectReceipts<DatabaseSync> {
   constructor(filename: string, protect?: (filename: string) => void) {
-    super(filename, MIGRATIONS, protect)
+    super(new DatabaseSync(filename, { timeout: 1_000 }), MIGRATIONS, () => protect?.(filename))
   }
 
   bindProject(
@@ -79,6 +81,14 @@ export class GitLabProjectFeed extends GitLabProjectReceipts {
       : null
   }
 
+  hasCheckpoint(hookId: string, sequence: number, deliveryId: string | null): boolean {
+    if (sequence === 0) return deliveryId === null
+    const receipt = this.db.prepare(
+      'SELECT delivery_id FROM gitlab_inbox WHERE hook_id = ? AND sequence = ?'
+    ).get(hookId, sequence)
+    return receipt !== undefined && (deliveryId === null || receipt.delivery_id === deliveryId)
+  }
+
   deliveries(hookId: string, after: number) {
     return this.db
       .prepare(`
@@ -86,12 +96,10 @@ export class GitLabProjectFeed extends GitLabProjectReceipts {
       FROM gitlab_inbox WHERE hook_id=? AND sequence > ? ORDER BY sequence LIMIT 25
     `)
       .all(hookId, after)
-      .map(({ event, ...receipt }) => {
-        const parsed: unknown = JSON.parse(String(event))
-        return {
-          ...receipt,
-          event: parsed
-        }
-      })
+      .map(({ sequence, deliveryId, event }) => ({
+        sequence: Number(sequence),
+        deliveryId: String(deliveryId),
+        event: gitLabStoredEvent.parse(JSON.parse(String(event)))
+      }))
   }
 }

@@ -1,3 +1,4 @@
+import SyncDatabase from '../../sqlite/sync-database'
 import type { GitLabTriagePolicy } from './gitlab-triage-decision'
 import {
   completeGitLabTriageWork,
@@ -31,13 +32,13 @@ const SCHEMA = [
   GITLAB_TRIAGE_WRITEBACK_MIGRATION
 ]
 
-export class GitLabTriageDatabase extends GitLabProjectReceipts {
+export class GitLabTriageDatabase extends GitLabProjectReceipts<SyncDatabase> {
   constructor(
     filename: string,
     private readonly executionMode: 'configured' | 'dry_run' = 'configured',
     protect?: (filename: string) => void
   ) {
-    super(filename, SCHEMA, protect)
+    super(new SyncDatabase(filename, { timeout: 1_000 }), SCHEMA, () => protect?.(filename))
   }
 
   bind(

@@ -8,16 +8,9 @@ COPY cloud/apps/gitlab-connector/package.json apps/gitlab-connector/
 RUN npm install --prefix /opt/pnpm --ignore-scripts --no-audit --no-fund "$(node -p 'require("./package.json").packageManager.split("+")[0]')" \
   && pnpm install --filter @orca-cloud/gitlab-connector --frozen-lockfile
 COPY cloud/apps/gitlab-connector apps/gitlab-connector
-COPY src/main/gitlab/triage/gitlab-project-contract.ts \
-     src/main/gitlab/triage/gitlab-project-reads.ts \
-     src/main/gitlab/triage/gitlab-project-receipts.ts \
-     src/main/gitlab/triage/gitlab-triage-binding.ts \
-     src/main/gitlab/triage/gitlab-triage-event.ts \
-     src/main/gitlab/triage/gitlab-triage-receiver.ts \
-     /workspace/src/main/gitlab/triage/
-COPY src/main/diagnostics /workspace/src/main/diagnostics
-COPY src/main/sqlite /workspace/src/main/sqlite
-COPY src/main/orcad/credentials/orcad-secret-sealing.ts /workspace/src/main/orcad/credentials/orcad-secret-sealing.ts
+COPY src/shared/gitlab-feed /workspace/src/shared/gitlab-feed
+COPY src/shared/sqlite /workspace/src/shared/sqlite
+COPY src/shared/credentials/orcad-secret-sealing.ts /workspace/src/shared/credentials/orcad-secret-sealing.ts
 COPY src/shared/schema/lazy-zod-schema.ts /workspace/src/shared/schema/lazy-zod-schema.ts
 RUN pnpm --filter @orca-cloud/gitlab-connector build
 

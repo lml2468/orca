@@ -14,36 +14,9 @@ import { GITLAB_ISSUE_EXTRACTION_REVISION } from './gitlab-issue-extraction'
 import type { GitLabTriageBotInference } from './gitlab-triage-bot-inference'
 import { gitLabTriageReportText } from './gitlab-triage-bot-report'
 
-class ConnectorReadError extends Error {
-  constructor(readonly status: number) {
-    super(`Connector read returned HTTP ${status}`)
-  }
-}
+import { assertProject, ConnectorReadError, readGitLabFeed } from './gitlab-triage-feed-client'
 
 const MAX_CONCURRENT_ASSESSMENTS = 4
-
-async function read(config: GitLabTriageBotConfig, route: string, signal: AbortSignal) {
-  const response = await fetch(`${config.feedUrl}/${route}`, {
-    headers: { Authorization: `Bearer ${config.consumerToken}` },
-    redirect: 'error',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(38_000)])
-  })
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw new ConnectorReadError(response.status)
-  }
-  const body: unknown = await response.json()
-  return body
-}
-
-function assertProject(
-  config: GitLabTriageBotConfig,
-  result: { streamId: string; projectId: number }
-): void {
-  if (result.streamId !== config.hookId || result.projectId !== config.projectId) {
-    throw new Error('Connector returned data from another project')
-  }
-}
 
 async function evaluate(
   config: GitLabTriageBotConfig,
@@ -57,10 +30,20 @@ async function evaluate(
     return null
   }
   const note = event.kind === 'note' ? `?note=${event.noteId}` : ''
-  const result = gitLabFeedSnapshot.parse(
-    await read(config, `issues/${event.issueIid}${note}`, signal)
+  let result = gitLabFeedSnapshot.parse(
+    await readGitLabFeed(config, `issues/${event.issueIid}${note}`, signal)
   )
   assertProject(config, result)
+  if (
+    event.kind === 'note' &&
+    'skipped' in result.evidence &&
+    ['note_not_found', 'note_not_visible'].includes(result.evidence.skipped)
+  ) {
+    result = gitLabFeedSnapshot.parse(
+      await readGitLabFeed(config, `issues/${event.issueIid}`, signal)
+    )
+    assertProject(config, result)
+  }
   const { evidence } = result
   if ('skipped' in evidence) {
     return {
@@ -97,7 +80,11 @@ async function evaluate(
   }
   const response = await bot.assess(input, signal, active)
   const decision = decideGitLabIssueStages(input, response)
-  return { decision, snapshot: decision.status === 'manual_review' ? null : snapshot }
+  return {
+    decision,
+    snapshot: decision.status === 'manual_review' ? null : snapshot,
+    witness: evidence.witness
+  }
 }
 
 export async function previewGitLabTriage(
@@ -160,15 +147,29 @@ export function startGitLabTriageBots(
   }
 
   async function takeDeliveries(config: GitLabTriageBotConfig) {
-    const cursor = await store.cursor(config)
-    const feed = gitLabFeedDeliveries.parse(await read(config, `events?after=${cursor}`, signal))
-    assertProject(config, feed)
-    signal.throwIfAborted()
-    return (
-      feed.deliveries.length > 0 &&
-      active(config) &&
-      (await store.accept(config, cursor, feed.deliveries))
-    )
+    const { sequence, deliveryId } = await store.checkpoint(config)
+    const query = new URLSearchParams({ after: String(sequence) })
+    if (deliveryId) {
+      query.set('afterDelivery', deliveryId)
+    }
+    try {
+      const feed = gitLabFeedDeliveries.parse(
+        await readGitLabFeed(config, `events?${query}`, signal)
+      )
+      assertProject(config, feed)
+      signal.throwIfAborted()
+      await store.markFeedCheckpoint(config, sequence, null)
+      return (
+        feed.deliveries.length > 0 &&
+        active(config) &&
+        (await store.accept(config, sequence, feed.deliveries))
+      )
+    } catch (error) {
+      if (error instanceof ConnectorReadError && error.status === 409) {
+        await store.markFeedCheckpoint(config, sequence, 'checkpoint_mismatch')
+      }
+      throw error
+    }
   }
 
   async function assessDelivery(config: GitLabTriageBotConfig, delivery: GitLabBotWork) {
@@ -205,14 +206,11 @@ export function startGitLabTriageBots(
     if (!active(config)) {
       return
     }
-    const ignoredNote =
-      result?.decision.status === 'skipped' &&
-      ['note_not_found', 'note_not_visible'].includes(result.decision.reason)
     const report =
       options.report && result && result.decision.status !== 'skipped'
         ? gitLabTriageReportText(config, delivery.event.issueIid, result.decision)
         : null
-    await store.complete(config, delivery, ignoredNote ? null : result, report)
+    await store.complete(config, delivery, result, report)
   }
 
   function runAssessments(config: GitLabTriageBotConfig) {

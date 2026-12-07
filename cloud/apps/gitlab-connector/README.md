@@ -38,8 +38,27 @@ docker exec gitlab-connector gitlab-connector inbox "$HOOK_ID"
 A client presents `Authorization: Bearer <consumerToken>` on
 `GET /gitlab/v1/projects/<hook-id>/events?after=<sequence>` and
 `GET /gitlab/v1/projects/<hook-id>/issues/<iid>`. For an Issue comment event, supply
-`?note=<note-id>` when reading the Issue. A client owns its cursor. Keep the Connector
-and its volume in sync when restoring so the cursor continues to refer to the same stream.
+`?note=<note-id>` when reading the Issue. A client owns its cursor. When resuming, the Orca Host sends the last delivery ID
+as `afterDelivery` alongside its sequence. A missing or different checkpoint returns
+HTTP 409. The Host holds the cursor and reports `checkpoint_mismatch` until it can
+read the same receipt again.
+
+For a backup, quiesce the Connector and Orca Host, then capture the Connector volume
+and Host profile from the same pause window. Preserve the Connector sealing key in
+its existing secret store. After restoration, verify both projects' checkpoints and
+new deliveries. If a checkpoint has diverged, restore the matching volume/profile
+pair and check `orcad gitlab-triage status` before resuming the webhook. Re-deliver
+any GitLab events received during the pause using the project's webhook history.
+
+A missed event or a removed note can be reconciled from the Connector's local CLI.
+`gitlab-connector reconcile <hook-id> <issue-iid>` queues a fresh read using the
+existing binding. The command records a local receipt. Subsequent GitLab API calls
+use the project read token.
+
+To rotate a binding, create the replacement secret(s), re-run `bind` for the same
+project, then update the affected GitLab webhook or Host assignment. Verify the
+new credentials and revoke the old ones. A rebind preserves the hook ID and delivery
+history.
 
 An earlier standalone volume retains project bindings and delivery IDs when upgraded.
 Rebind the project with a consumer token before reading the feed. Existing historical

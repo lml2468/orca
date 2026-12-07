@@ -1,17 +1,18 @@
+import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import {
   gitLabProjectBinding,
   verifyGitLabTriageBinding
-} from '../../../../src/main/gitlab/triage/gitlab-triage-binding'
+} from '../../../../src/shared/gitlab-feed/gitlab-triage-binding'
 import {
   GITLAB_TRIAGE_HOOK_PREFIX,
   gitLabTriageSecretDigest,
   startGitLabTriageReceiver
-} from '../../../../src/main/gitlab/triage/gitlab-triage-receiver'
+} from '../../../../src/shared/gitlab-feed/gitlab-triage-receiver'
 import { GitLabProjectFeed } from './project-feed'
-import { sealOrcadSecret } from '../../../../src/main/orcad/credentials/orcad-secret-sealing'
+import { sealOrcadSecret } from '../../../../src/shared/credentials/orcad-secret-sealing'
 import { serveGitLabProjectReads } from './project-api'
 
 const USAGE = `Usage:
@@ -19,7 +20,9 @@ const USAGE = `Usage:
   gitlab-connector bind              Read project binding JSON from stdin.
   gitlab-connector health            Read the local receiver's health.
   gitlab-connector list              List projects.
-  gitlab-connector inbox <hook-id>   Read recent stored deliveries.`
+  gitlab-connector inbox <hook-id>   Read recent stored deliveries.
+  gitlab-connector reconcile <hook-id> <issue-iid>
+                                    Enqueue a fresh read for a missed change.`
 
 function credentialKey(): Buffer {
   const path = process.env.GITLAB_CONNECTOR_KEY_FILE
@@ -112,7 +115,7 @@ async function health(): Promise<unknown> {
 }
 
 async function run(args: string[]): Promise<void> {
-  const [command, id] = args
+  const [command, id, iid] = args
   if (!command || command === '--help') {
     console.log(USAGE)
     return
@@ -121,9 +124,12 @@ async function run(args: string[]): Promise<void> {
     console.log(JSON.stringify(await health()))
     return
   }
+  const issueIid = Number(iid)
+  const reconcile = command === 'reconcile' && args.length === 3 &&
+    id && iid && /^[1-9]\d*$/.test(iid) && Number.isSafeInteger(issueIid)
   if (
     !(['serve', 'bind', 'list'].includes(command) && args.length === 1) &&
-    !(command === 'inbox' && id && args.length === 2)
+    !(command === 'inbox' && id && args.length === 2) && !reconcile
   ) {
     throw new Error(USAGE)
   }
@@ -141,10 +147,17 @@ async function run(args: string[]): Promise<void> {
     } else if (command === 'list') {
       console.log(JSON.stringify(store.bindings()))
     } else if (id) {
-      if (!store.binding(id)) {
-        throw new Error('GitLab Connector project binding not found')
+      const binding = store.binding(id)
+      if (!binding) throw new Error('GitLab Connector project binding not found')
+      if (reconcile) {
+        const deliveryId = randomUUID()
+        if (store.enqueue(binding, deliveryId, { kind: 'issue', issueIid, action: 'update' }) !== 'stored') {
+          throw new Error('Project binding changed while reconciling')
+        }
+        console.log(JSON.stringify({ deliveryId, issueIid }))
+      } else {
+        console.log(JSON.stringify(store.inbox(id)))
       }
-      console.log(JSON.stringify(store.inbox(id)))
     }
   } finally {
     store.close()

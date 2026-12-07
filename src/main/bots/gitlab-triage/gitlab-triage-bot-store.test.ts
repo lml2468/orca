@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { GitLabTriageBotStore } from './gitlab-triage-bot-store'
+import type { GitLabBotDecision } from './gitlab-triage-bot-store'
+import { GITLAB_ISSUE_RULE_VERSION } from './gitlab-issue-rules'
 
 it('persists accepted work across restart and prevents retried older events from replacing a newer result', async () => {
   const root = await mkdtemp(join(tmpdir(), 'gitlab-bot-store-'))
@@ -22,6 +24,12 @@ it('persists accepted work across restart and prevents retried older events from
     const batch = [delivery(1, 1), delivery(2, 1), delivery(3, 2)]
     expect(worker.accept(assignment, 0, batch)).toBe(true)
     expect(otherWorker.accept(assignment, 0, batch)).toBe(false)
+    expect(worker.checkpoint(assignment)).toEqual({ sequence: 3, deliveryId: 'delivery-3' })
+    worker.markFeedCheckpoint(assignment, 2, 'checkpoint_mismatch')
+    expect(worker.deliveryStatus(assignment).feedError).toBeNull()
+    worker.markFeedCheckpoint(assignment, 3, 'checkpoint_mismatch')
+    expect(worker.deliveryStatus(assignment).feedError).toBe('checkpoint_mismatch')
+    worker.markFeedCheckpoint(assignment, 3, null)
     worker.close()
     worker = new GitLabTriageBotStore(root)
     expect(worker.deliveryStatus(assignment)).toMatchObject({ cursor: 3, pending: 3 })
@@ -69,5 +77,86 @@ it('persists accepted work across restart and prevents retried older events from
     worker.close()
     otherWorker.close()
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('requires current evidence to confirm a stage across delivery and restore boundaries', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'gitlab-confirmation-'))
+  const store = new GitLabTriageBotStore(directory)
+  const assignment = { botId: 'bot', hookId: 'feed' }
+  const issueIid = 1
+  const revision = 'a'.repeat(64)
+  const delivery = (sequence: number) => ({
+    sequence,
+    deliveryId: `receipt-${sequence}`,
+    event: { kind: 'issue', issueIid, action: 'update' } as const
+  })
+  const result = {
+    snapshot: 'snapshot',
+    witness: 'witness',
+    decision: {
+      status: 'staged',
+      kind: 'question',
+      schemaVersion: GITLAB_ISSUE_RULE_VERSION,
+      classificationEvidence: { source: 'title', quote: 'Question' },
+      fields: {},
+      stages: [
+        {
+          id: 'closure_ready',
+          status: 'awaiting_confirmation',
+          blockers: [],
+          confirmationRevision: revision
+        }
+      ],
+      routeReady: true,
+      suggestedLabels: [],
+      commentDraft: null,
+      duplicates: [],
+      coverage: {
+        titleTruncated: false,
+        descriptionTruncated: false,
+        notesOmitted: false,
+        truncatedNoteIds: [],
+        inaccessibleAttachments: false
+      }
+    }
+  } satisfies GitLabBotDecision
+  const confirm = (witness: string) =>
+    store.confirmStage(assignment, issueIid, 'closure_ready', revision, 'operator', witness)
+  try {
+    store.accept(assignment, 0, [delivery(1)])
+    store.complete(assignment, store.nextDelivery(assignment, 0)!, structuredClone(result), null)
+    expect(confirm('unreviewed')).toBe(false)
+    store.markFeedCheckpoint(assignment, 1, 'checkpoint_mismatch')
+    expect(confirm('witness')).toBe(false)
+    store.markFeedCheckpoint(assignment, 1, null)
+    expect(confirm('witness')).toBe(true)
+    expect(store.results(assignment)).toMatchObject([
+      {
+        decision: { stages: [{ status: 'ready', confirmation: { actor: 'operator' } }] }
+      }
+    ])
+    store.accept(assignment, 1, [delivery(2)])
+    expect(confirm('witness')).toBe(false)
+    expect(store.results(assignment)).toMatchObject([
+      { freshness: 'reassessment_required', decision: null }
+    ])
+    store.complete(
+      assignment,
+      store.nextDelivery(assignment, 0)!,
+      { snapshot: null, decision: { status: 'skipped', reason: 'confidential' } },
+      null
+    )
+    store.accept(assignment, 2, [delivery(3)])
+    store.complete(assignment, store.nextDelivery(assignment, 0)!, structuredClone(result), null)
+    expect(store.results(assignment)).toMatchObject([
+      {
+        decision: { stages: [{ status: 'awaiting_confirmation' }] }
+      }
+    ])
+    expect(confirm('witness')).toBe(true)
+  } finally {
+    store.close()
+    await rm(directory, { recursive: true, force: true })
   }
 })

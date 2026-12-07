@@ -57,6 +57,9 @@ export async function gitLabTriageBotConfigurations(path: string | undefined) {
       throw new Error('A GitLab project feed can be assigned to only one Bot on this Host')
     }
     hooks.add(entry.hookId)
+    if (entry.model !== undefined || entry.modelUrl !== undefined) {
+      console.warn('Legacy GitLab triage model settings are ignored. Configure the bound Orca Bot.')
+    }
     return {
       botId: entry.botId,
       hookId: entry.hookId,

@@ -1,0 +1,329 @@
+[
+  {
+    "key": "T01",
+    "kind": "bug",
+    "title": "标签打印后二维码成了纯黑方块",
+    "body": "升级到 Windows 客户端 5.3 后，库存标签打印出的二维码变成纯黑方块。打印后二维码应该能被扫码枪识别。暂未确认复现步骤。",
+    "note": "打开库存明细，选择一份标准标签，点击打印再选择 A4 纸。每次生成的标签右上角二维码都是整块黑色。",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "blocked",
+          "fix_verified": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "affectedContext": {
+            "state": "present",
+            "ref": "description"
+          },
+          "reproductionSteps": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "ready",
+          "fix_verified": "blocked"
+        },
+        "fields": {
+          "reproductionSteps": {
+            "state": "present",
+            "ref": "note"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T02",
+    "kind": "bug",
+    "title": "Dragging a row overwrites a different record",
+    "body": "In Desktop 8.2.1 on macOS, moving a row sometimes overwrites the second row rather than reordering the selected record. A row move must preserve the values of every other record. We have no reliable repro steps yet.",
+    "note": "The affected request correlation ID is req-ord-9d237. It identifies the row move that overwrote row two.",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "blocked",
+          "fix_verified": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "reproductionSteps": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "ready",
+          "fix_verified": "blocked"
+        },
+        "fields": {
+          "correlationId": {
+            "state": "present",
+            "ref": "note"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T03",
+    "kind": "feature",
+    "title": "Add a saved handover view",
+    "body": "Shift supervisors reviewing outstanding pickup tasks must rebuild the view by hand every evening, which causes missed pickups. Please add a way to save the current view so the next supervisor can reopen it.",
+    "note": "For this release, only the desktop pickup page is in scope. Draft acceptance criterion: with two active filters, reopening a saved view shows both filters. No acceptance test has run.",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "product_review_ready": "ready",
+          "development_ready": "blocked",
+          "acceptance_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "acceptanceResults": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "product_review_ready": "ready",
+          "development_ready": "blocked",
+          "acceptance_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "scope": {
+            "state": "present",
+            "ref": "note"
+          },
+          "acceptanceResults": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T04",
+    "kind": "feature",
+    "title": "希望批量标记需要归档的照片",
+    "body": "资料管理员每天清点共享照片时只能逐张标记，容易遗漏。希望管理员能一次选择多张照片并为全部选择项添加待归档标记。",
+    "note": "本期范围仅包括网页版照片列表。两个管理员同时修改同一张照片的标记时怎么处理还没确定，没有验收标准。",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "product_review_ready": "ready",
+          "development_ready": "blocked",
+          "acceptance_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "acceptanceCriteria": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "product_review_ready": "ready",
+          "development_ready": "blocked",
+          "acceptance_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "scope": {
+            "state": "present",
+            "ref": "note"
+          },
+          "edgeBehavior": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T05",
+    "kind": "question",
+    "title": "审核员可否撤回自己提交的核销",
+    "body": "在核销管理页想确认审核员可否撤回自己提交的记录。《核销操作手册》第 3 节的权限表按版本和部署类型区分。我还没查出实例的版本和部署类型。",
+    "note": "确认我们使用自托管实例 6.7.2，角色为审核员。请仅核对此环境，尚无正式答复。",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "answer_ready": "blocked",
+          "closure_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "answerConditions": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "answer_ready": "ready",
+          "closure_ready": "blocked"
+        },
+        "fields": {
+          "answerConditions": {
+            "state": "present",
+            "ref": "note"
+          },
+          "answerRecord": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T06",
+    "kind": "question",
+    "title": "What does Fiscal W01 mean?",
+    "body": "We want to know what Fiscal W01 means while comparing invoices in the fiscal export. It uses the same definition for all editions, clients, roles and versions. I have not found an official reference yet.",
+    "note": "The official Billing Guide, section 2, defines Fiscal W01 as the first calendar week of the fiscal year for every edition and client.",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "answer_ready": "blocked",
+          "closure_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "answerConditions": {
+            "state": "not_applicable"
+          },
+          "answerSource": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "answer_ready": "ready",
+          "closure_ready": "awaiting_confirmation"
+        },
+        "fields": {
+          "answerSource": {
+            "state": "present",
+            "ref": "note"
+          },
+          "answerRecord": {
+            "state": "present",
+            "ref": "note"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T07",
+    "kind": "support",
+    "title": "请帮测试区恢复包上传权限",
+    "body": "需要上传准备交付的压缩包，提交时提示无权限。测试区只有发布组受影响，项目和角色有待确认。过去的尝试不影响审批路径。",
+    "note": "恢复之后我重新上传，页面明确显示上传成功。项目 release/staging，使用的角色为 Contributor。",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "blocked",
+          "resolution_or_handoff_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "attemptedActions": {
+            "state": "not_applicable"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "ready",
+          "resolution_or_handoff_ready": "awaiting_confirmation"
+        },
+        "fields": {
+          "resourceAndRole": {
+            "state": "present",
+            "ref": "note"
+          },
+          "resolutionEvidence": {
+            "state": "present",
+            "ref": "note"
+          }
+        },
+        "condition": null
+      }
+    ]
+  },
+  {
+    "key": "T08",
+    "kind": "support",
+    "title": "Help release a stuck vendor sync run",
+    "body": "Before noon we need to finish this vendor import. The run is stuck in Pending and blocks the purchasing team. Whether anyone restarted it changes what support investigates. I do not know if anyone restarted it. Its exact workspace and request identifier are unknown.",
+    "note": "The workspace is ops/vendor-intake. The request correlation ID is req-sync-763ba. I restarted the run and it still shows Pending.",
+    "template": null,
+    "expected": [
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "blocked",
+          "resolution_or_handoff_ready": "waiting_for_previous_stage"
+        },
+        "fields": {
+          "attemptedActions": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      },
+      {
+        "stages": {
+          "triage_ready": "ready",
+          "investigation_ready": "ready",
+          "resolution_or_handoff_ready": "blocked"
+        },
+        "fields": {
+          "correlationId": {
+            "state": "present",
+            "ref": "note"
+          },
+          "attemptedActions": {
+            "state": "present",
+            "ref": "note"
+          },
+          "resolutionEvidence": {
+            "state": "missing"
+          }
+        },
+        "condition": null
+      }
+    ]
+  }
+]

@@ -7,12 +7,24 @@ import { gitLabStoredEvent } from '../../gitlab/triage/gitlab-triage-event'
 import { GITLAB_BOT_STORAGE_MIGRATIONS } from './gitlab-triage-bot-schema'
 import type { GitLabIssueStageDecision } from './gitlab-issue-stages'
 import type { GitLabTriageBotConfig } from './gitlab-triage-bot-config'
+import {
+  expireIssueConfirmations,
+  readIssueAssessments,
+  recordIssueConfirmation
+} from './gitlab-issue-confirmation'
+
+import {
+  markFeedCheckpoint,
+  readDeliveryStatus,
+  readFeedCheckpoint
+} from './gitlab-triage-delivery-status'
 
 type Assignment = Pick<GitLabTriageBotConfig, 'botId' | 'hookId'>
 
 export type GitLabBotDecision = {
   decision: GitLabIssueStageDecision | { status: 'skipped'; reason: string }
   snapshot: string | null
+  witness?: string
 }
 export type GitLabBotWork = GitLabFeedDelivery & { attempts: number }
 type AssessmentFailure = { reason: string; retryAt: number | null }
@@ -41,6 +53,14 @@ export class GitLabTriageBotStore {
       .prepare('SELECT sequence FROM gitlab_bot_cursors WHERE bot_id=? AND hook_id=?')
       .get(botId, hookId)
     return Number(row?.sequence ?? 0)
+  }
+
+  checkpoint(assignment: Assignment) {
+    return readFeedCheckpoint(this.db, assignment)
+  }
+
+  markFeedCheckpoint(assignment: Assignment, sequence: number, error: string | null) {
+    markFeedCheckpoint(this.db, assignment, sequence, error)
   }
 
   snapshot({ botId, hookId }: Assignment, iid: number) {
@@ -81,7 +101,7 @@ export class GitLabTriageBotStore {
       if (sequence !== expected) {
         this.db
           .prepare(`
-            INSERT INTO gitlab_bot_cursors VALUES (?, ?, ?)
+            INSERT INTO gitlab_bot_cursors (bot_id, hook_id, sequence) VALUES (?, ?, ?)
             ON CONFLICT(bot_id, hook_id) DO UPDATE SET sequence=excluded.sequence
           `)
           .run(assignment.botId, assignment.hookId, sequence)
@@ -158,11 +178,11 @@ export class GitLabTriageBotStore {
         const written = this.db
           .prepare(`
           INSERT INTO gitlab_bot_results
-            (bot_id, hook_id, issue_iid, delivery_id, evaluated_at, snapshot, decision, sequence)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (bot_id, hook_id, issue_iid, delivery_id, evaluated_at, snapshot, decision, sequence, witness)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(bot_id, hook_id, issue_iid) DO UPDATE SET delivery_id=excluded.delivery_id,
             evaluated_at=excluded.evaluated_at, snapshot=excluded.snapshot, decision=excluded.decision,
-            sequence=excluded.sequence
+            sequence=excluded.sequence, witness=excluded.witness
           WHERE excluded.sequence > gitlab_bot_results.sequence
         `)
           .run(
@@ -173,8 +193,16 @@ export class GitLabTriageBotStore {
             Date.now(),
             result.snapshot,
             JSON.stringify(result.decision),
-            delivery.sequence
+            delivery.sequence,
+            result.witness ?? null
           )
+        if (written.changes !== 0) {
+          expireIssueConfirmations(
+            this.db,
+            { ...assignment, issueIid: delivery.event.issueIid },
+            result.decision
+          )
+        }
         if (written.changes !== 0 && report !== null) {
           this.db
             .prepare(`
@@ -227,32 +255,8 @@ export class GitLabTriageBotStore {
     }
   }
 
-  deliveryStatus({ botId, hookId }: Assignment) {
-    const pending = this.db
-      .prepare(`
-        SELECT COUNT(*) AS count, MIN(accepted_at) AS oldestAt FROM gitlab_bot_deliveries
-        WHERE bot_id = ? AND hook_id = ? AND state = 'pending'
-      `)
-      .get(botId, hookId)
-    const failed = this.db
-      .prepare(`
-        SELECT sequence, delivery_id AS deliveryId, issue_iid AS issueIid, error, attempts
-        FROM gitlab_bot_deliveries WHERE bot_id = ? AND hook_id = ? AND state = 'failed'
-        ORDER BY sequence DESC LIMIT 100
-      `)
-      .all(botId, hookId)
-    const notifications = this.db
-      .prepare(`
-        SELECT COUNT(*) AS count FROM gitlab_bot_notifications WHERE bot_id = ? AND hook_id = ?
-      `)
-      .get(botId, hookId)
-    return {
-      cursor: this.cursor({ botId, hookId }),
-      pending: Number(pending?.count ?? 0),
-      oldestPendingAt: pending?.oldestAt ?? null,
-      notifications: Number(notifications?.count ?? 0),
-      failed
-    }
+  deliveryStatus(assignment: Assignment) {
+    return readDeliveryStatus(this.db, assignment)
   }
 
   retryDelivery({ botId, hookId }: Assignment, sequence: number) {
@@ -280,22 +284,21 @@ export class GitLabTriageBotStore {
     }
   }
 
-  results({ botId, hookId }: Assignment) {
-    return this.db
-      .prepare(`
-      SELECT issue_iid AS issueIid, delivery_id AS deliveryId, evaluated_at AS evaluatedAt, decision
-      FROM gitlab_bot_results WHERE bot_id=? AND hook_id=? ORDER BY evaluated_at DESC LIMIT 100
-    `)
-      .all(botId, hookId)
-      .map(({ decision, ...row }) => {
-        const parsed: unknown = JSON.parse(String(decision))
-        return {
-          ...row,
-          botId,
-          mode: 'dry_run',
-          decision: parsed
-        }
-      })
+  results(assignment: Assignment) {
+    return readIssueAssessments(this.db, assignment)
+  }
+
+  confirmStage(
+    assignment: Assignment,
+    issueIid: number,
+    stage: string,
+    revision: string,
+    actor: string,
+    witness: string
+  ) {
+    return this.transaction(() =>
+      recordIssueConfirmation(this.db, { ...assignment, issueIid }, stage, revision, actor, witness)
+    )
   }
 
   shrinkMemory(): void {

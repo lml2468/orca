@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { GITLAB_PROJECT_FEED_PATH } from '../../../../src/main/gitlab/triage/gitlab-project-contract'
+import { GITLAB_PROJECT_FEED_PATH } from '../../../../src/shared/gitlab-feed/gitlab-project-contract'
 import type { GitLabProjectFeed } from './project-feed'
 import {
   GitLabTriageReadError,
   readGitLabIssueSnapshot
-} from '../../../../src/main/gitlab/triage/gitlab-project-reads'
-import { openOrcadSecret } from '../../../../src/main/orcad/credentials/orcad-secret-sealing'
+} from '../../../../src/shared/gitlab-feed/gitlab-project-reads'
+import { openOrcadSecret } from '../../../../src/shared/credentials/orcad-secret-sealing'
 
 function reply(response: ServerResponse, status: number, body?: object): void {
   if (!response.destroyed) {
@@ -39,9 +39,14 @@ export function serveGitLabProjectReads(store: GitLabProjectFeed, key: Buffer) {
     const identity = { streamId, projectId: project.projectId }
     if (route === 'events' && iid === undefined) {
       const after = id(url.searchParams.get('after') ?? '0')
-      return after === null
-        ? reply(response, 400)
-        : reply(response, 200, { ...identity, deliveries: store.deliveries(streamId, after) })
+      const delivery = url.searchParams.get('afterDelivery')
+      if (after === null || (delivery !== null && !/^[a-zA-Z0-9._-]{1,128}$/.test(delivery))) {
+        return reply(response, 400)
+      }
+      if (!store.hasCheckpoint(streamId, after, delivery)) {
+        return reply(response, 409, { error: 'checkpoint_mismatch' })
+      }
+      return reply(response, 200, { ...identity, deliveries: store.deliveries(streamId, after) })
     }
     const issueIid = id(iid ?? null)
     if (route !== 'issues' || !issueIid) {

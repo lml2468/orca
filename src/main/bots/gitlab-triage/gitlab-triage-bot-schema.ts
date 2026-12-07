@@ -56,5 +56,25 @@ export const GITLAB_BOT_STORAGE_MIGRATIONS = [
     CREATE INDEX gitlab_bot_notification_due
       ON gitlab_bot_notifications (bot_id, hook_id, retry_at, sequence);
     `
+  },
+  {
+    raisesWriteFloor: true,
+    sql: `
+      CREATE TABLE gitlab_bot_confirmations (
+        bot_id TEXT NOT NULL,
+        hook_id TEXT NOT NULL,
+        issue_iid INTEGER NOT NULL,
+        stage TEXT NOT NULL,
+        revision TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        confirmed_at INTEGER NOT NULL,
+        expired_at INTEGER
+      );
+      CREATE UNIQUE INDEX gitlab_bot_active_confirmation ON gitlab_bot_confirmations (
+        bot_id, hook_id, issue_iid, stage, revision
+      ) WHERE expired_at IS NULL;
+      ALTER TABLE gitlab_bot_cursors ADD COLUMN feed_error TEXT;
+      ALTER TABLE gitlab_bot_results ADD COLUMN witness TEXT;
+    `
   }
 ]

@@ -16,8 +16,8 @@ const result = await build({
 })
 
 const boundaryViolations = Object.keys(result.metafile.inputs).filter((filename) =>
-  /\/src\/main\/(?:bots\/|gitlab\/triage\/gitlab-(?:issue-|.*(?:model|writeback|write-request|decision|queue|runner)))/.test(filename.replaceAll('\\', '/'))
+  /\/src\/main\//.test(filename.replaceAll('\\', '/'))
 )
 if (boundaryViolations.length) {
-  throw new Error(`GitLab Connector bundled Bot or write code: ${boundaryViolations.join(', ')}`)
+  throw new Error(`GitLab Connector bundled Orca application code: ${boundaryViolations.join(', ')}`)
 }
