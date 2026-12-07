@@ -1,0 +1,70 @@
+name: GitLab Connector Verify
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/gitlab-connector-verify.yml
+      - cloud/apps/gitlab-connector/**
+      - cloud/patches/**
+      - cloud/package.json
+      - cloud/pnpm-lock.yaml
+      - cloud/pnpm-workspace.yaml
+      - cloud/tsconfig.base.json
+      - src/main/diagnostics/**
+      - src/main/gitlab/triage/**
+      - src/main/orcad/credentials/orcad-secret-sealing.ts
+      - src/main/sqlite/**
+      - src/shared/schema/lazy-zod-schema.ts
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/gitlab-connector-verify.yml
+      - cloud/apps/gitlab-connector/**
+      - cloud/patches/**
+      - cloud/package.json
+      - cloud/pnpm-lock.yaml
+      - cloud/pnpm-workspace.yaml
+      - cloud/tsconfig.base.json
+      - src/main/diagnostics/**
+      - src/main/gitlab/triage/**
+      - src/main/orcad/credentials/orcad-secret-sealing.ts
+      - src/main/sqlite/**
+      - src/shared/schema/lazy-zod-schema.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitlab-connector-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Build and start the standalone Connector
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Connector image
+        run: docker build --file cloud/apps/gitlab-connector/Dockerfile --tag orca-gitlab-connector:verify .
+      - name: Verify non-root startup and health without network access
+        shell: bash
+        run: |
+          set -euo pipefail
+          connector_key="$(mktemp "${RUNNER_TEMP:-/tmp}/orca-connector-key.XXXXXXXX")"
+          container=''
+          trap 'if [[ -n "$container" ]]; then docker stop "$container" >/dev/null; fi; unlink "$connector_key"' EXIT
+          openssl rand -hex 32 > "$connector_key"
+          chmod 0444 "$connector_key"
+          container="$(docker run --rm --detach --network none \
+            --mount "type=bind,src=$connector_key,dst=/run/connector-key,readonly" \
+            --env GITLAB_CONNECTOR_KEY_FILE=/run/connector-key orca-gitlab-connector:verify)"
+          test "$(docker exec "$container" id -u)" -ne 0
+          for attempt in {1..15}; do
+            if docker exec "$container" gitlab-connector health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
