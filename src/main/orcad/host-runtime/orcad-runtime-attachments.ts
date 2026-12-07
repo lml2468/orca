@@ -127,3 +127,31 @@ export function registerOrcadRuntimeShutdownSteps(
   registerCleanup(() => runtime.stopRestoredMailRedrive())
   registerCleanup(() => runtime.stopLegacyWorkerTerminalRecovery())
 }
+
+export async function startOrcadGitLabTriage(
+  runtime: OrcaRuntimeService,
+  userDataPath: string,
+  registerCleanup: (cleanup: BackendServiceCleanup) => void
+): Promise<void> {
+  const path = process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG
+  if (!path) {
+    return
+  }
+  const { gitLabTriageBotConfigurations } =
+    await import('../../bots/gitlab-triage/gitlab-triage-bot-config')
+  const configs = gitLabTriageBotConfigurations(path)
+  if (!configs.length) {
+    return
+  }
+  const { startGitLabTriageBots } = await import('../../bots/gitlab-triage/gitlab-triage-bot')
+  const { gitLabTriageBotInference } =
+    await import('../../bots/gitlab-triage/gitlab-triage-bot-inference')
+  const { reportGitLabTriageToBot } =
+    await import('../../bots/gitlab-triage/gitlab-triage-bot-report')
+  registerCleanup(
+    startGitLabTriageBots(runtime.gitLabTriageBotStore(userDataPath), configs, {
+      inference: gitLabTriageBotInference(runtime),
+      report: reportGitLabTriageToBot(runtime)
+    })
+  )
+}

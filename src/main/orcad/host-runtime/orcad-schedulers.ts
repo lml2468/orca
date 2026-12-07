@@ -20,6 +20,8 @@ export function startOrcadSchedulers(
 /** A cleanup run mid-removal must finish before idle exit, like a pending automation run. */
 export function orcadSchedulersKeepHostBusy(runtime: OrcaRuntimeService, store: Store): boolean {
   return (
-    orcadAutomationsKeepHostBusy(store) || getWorkspaceCleanupRunner(runtime)?.isRunning() === true
+    Boolean(process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG) ||
+    orcadAutomationsKeepHostBusy(store) ||
+    getWorkspaceCleanupRunner(runtime)?.isRunning() === true
   )
 }

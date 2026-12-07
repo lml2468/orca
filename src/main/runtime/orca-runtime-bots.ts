@@ -186,6 +186,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   /** The runtime's one bots DB worker: every bot store's SQL runs in it, off this thread. */
   private readonly botsDb = new BotsDbWorkerClient()
 
+  readonly gitLabTriageBotStore = (path: string) => this.botsDb.gitLabTriageBot(path)
+
   readonly octoInbox = (path: string) => this.botsDb.octo(path)
 
   /** Which worker each bot conversation's code work went to. */

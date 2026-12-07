@@ -1,0 +1,1370 @@
+{
+  "original": [
+    {
+      "key": "B1",
+      "kind": "bug",
+      "title": "从订单页下载的发票是空白页",
+      "body": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "note": "查到这次生成空白 PDF 的服务端请求号是 req-inv-7f31，运维可在 invoice.render 中按此号检索。仍不能稳定重现。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "affectedSurface": {
+              "state": "present"
+            },
+            "actualBehavior": {
+              "state": "present"
+            },
+            "expectedBehavior": {
+              "state": "present"
+            },
+            "affectedContext": {
+              "state": "present"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "fix_verified": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "affectedContext": {
+              "state": "present"
+            },
+            "correlationId": {
+              "state": "present",
+              "ref": "note"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            },
+            "fixVerification": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "fix_verified": "blocked"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "请求 ID 可替代复现步骤，仍不能把这条评论当成修复验证。",
+      "iid": 1,
+      "noteId": 400
+    },
+    {
+      "key": "B2",
+      "kind": "bug",
+      "title": "Inventory sync drops the last item once per shift",
+      "body": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list. All synchronized items should remain visible. There are no reliable reproduction steps or request IDs. The previous report said it happened around 10 but gave no timezone.",
+      "note": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "actualBehavior": {
+              "state": "present"
+            },
+            "affectedContext": {
+              "state": "present"
+            },
+            "diagnosticWindow": {
+              "state": "missing"
+            },
+            "correlationId": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "fix_verified": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "diagnosticWindow": {
+              "state": "present",
+              "ref": "note"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "fix_verified": "blocked"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "原正文没有可定位的时间窗，补料提供了时区、时间窗和诊断线索。",
+      "iid": 2,
+      "noteId": 401
+    },
+    {
+      "key": "B3",
+      "kind": "bug",
+      "title": "Why does the Export button disappear on a saved filter?",
+      "body": "The Export button used to remain visible on saved filters. In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one. On this page the button should still be available. I could not isolate the exact trigger yet.",
+      "note": "Repro on Firefox 133: sign in as an Editor, open Reports, choose Saved filters > Monthly, then switch to Grid view. Export disappears. Request ID req-demo-500 is from an unrelated billing example; this issue has no request ID.",
+      "template": "Question.md",
+      "expected": [
+        {
+          "fields": {
+            "affectedSurface": {
+              "state": "present"
+            },
+            "actualBehavior": {
+              "state": "present"
+            },
+            "expectedBehavior": {
+              "state": "present"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "fix_verified": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "reproductionSteps": {
+              "state": "present",
+              "ref": "note"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "fixVerification": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "fix_verified": "blocked"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "问句标题和 Question 模板不能覆盖回归证据，排除明确无关的请求 ID。",
+      "iid": 3,
+      "noteId": 402
+    },
+    {
+      "key": "F1",
+      "kind": "feature",
+      "title": "按结算月份导出对账表",
+      "body": "财务审核员每月关账时需要按结算月份导出对账记录。当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "note": "本期只覆盖 Web 管理后台、已结算订单，不含 App 与退款。审核员选月份后点击导出。没有记录时显示“该月无记录”且不生成文件。验收：存在 2 条已结算订单时 CSV 恰好有 2 行数据并包含订单号，退款记录不得出现在文件里。",
+      "template": "Feature Request.md",
+      "expected": [
+        {
+          "fields": {
+            "actor": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "problem": {
+              "state": "present"
+            },
+            "desiredOutcome": {
+              "state": "present"
+            },
+            "acceptanceCriteria": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "blocked",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "scope": {
+              "state": "present",
+              "ref": "note"
+            },
+            "mainFlow": {
+              "state": "present",
+              "ref": "note"
+            },
+            "edgeBehavior": {
+              "state": "present",
+              "ref": "note"
+            },
+            "acceptanceCriteria": {
+              "state": "present",
+              "ref": "note"
+            },
+            "acceptanceResults": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "awaiting_confirmation",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["relevantEdges", true]
+        }
+      ],
+      "rationale": "开发资料齐全也必须待人工确认，需求中的验收标准不是已经验收。",
+      "iid": 4,
+      "noteId": 403
+    },
+    {
+      "key": "F2",
+      "kind": "feature",
+      "title": "Could we add a mobile-friendly receipt layout?",
+      "body": "Please add a compact receipt layout for narrow screens.",
+      "note": "Cashiers review receipts on 360 px phones while serving customers. The current table makes them scroll sideways to confirm totals. We want each payment total and currency visible without horizontal scrolling. Product has not set the scope or acceptance tests yet.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "actor": {
+              "state": "missing"
+            },
+            "problem": {
+              "state": "missing"
+            },
+            "desiredOutcome": {
+              "state": "present"
+            },
+            "scope": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "blocked",
+            "development_ready": "waiting_for_previous_stage",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "actor": {
+              "state": "present",
+              "ref": "note"
+            },
+            "useCase": {
+              "state": "present",
+              "ref": "note"
+            },
+            "problem": {
+              "state": "present",
+              "ref": "note"
+            },
+            "desiredOutcome": {
+              "state": "present",
+              "ref": "note"
+            },
+            "scope": {
+              "state": "missing"
+            },
+            "acceptanceCriteria": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "blocked",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "补料只足够进入产品评审，尚无范围、流程、验收标准。",
+      "iid": 5,
+      "noteId": 404
+    },
+    {
+      "key": "F3",
+      "kind": "feature",
+      "title": "在发货提醒邮件里带上项目编号",
+      "body": "仓库调度员每天根据发货提醒分拣包裹。现在项目编号只在后台，需要反复切换页面。希望在提醒邮件正文里直接看到对应项目编号。",
+      "note": "体验更好就算通过，具体成功或失败时的表现以及校验方法还没确定。暂时没有可执行的验收用例。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "actor": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "problem": {
+              "state": "present"
+            },
+            "desiredOutcome": {
+              "state": "present"
+            },
+            "acceptanceCriteria": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "blocked",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "acceptanceCriteria": {
+              "state": "missing"
+            },
+            "acceptanceResults": {
+              "state": "missing"
+            },
+            "edgeBehavior": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "blocked",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "空泛的质量目标和明确尚未确定的行为不构成验收标准。",
+      "iid": 6,
+      "noteId": 405
+    },
+    {
+      "key": "Q1",
+      "kind": "question",
+      "title": "维护者能修改分组的归档保留时间吗",
+      "body": "我们在配置项目归档，需要确认 Maintainer 角色能不能修改分组的归档保留时间。《归档管理手册》第 4 节的权限表明确按版本和安装类型区分。我还没查出当前实例的版本和类型。",
+      "note": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "answerSource": {
+              "state": "present"
+            },
+            "answerConditions": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "blocked",
+            "closure_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["answerDependsOnContext", true]
+        },
+        {
+          "fields": {
+            "answerConditions": {
+              "state": "present",
+              "ref": "note"
+            },
+            "answerSource": {
+              "state": "present"
+            },
+            "answerRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "ready",
+            "closure_ready": "blocked"
+          },
+          "condition": ["answerDependsOnContext", true]
+        }
+      ],
+      "rationale": "版本和部署形态影响答案。评论提供条件，尚未提供具体权限答复。",
+      "iid": 7,
+      "noteId": 406
+    },
+    {
+      "key": "Q2",
+      "kind": "question",
+      "title": "报表列名里的 KiB 代表多少字节",
+      "body": "核对存储报表时，想确认 KiB 是 1000 还是 1024 字节。《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "note": "我在 iPad 上也看到这个列名。这里只想确认单位换算，与 iPad 型号、服务版本或权限无关。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "answerSource": {
+              "state": "present"
+            },
+            "answerConditions": {
+              "state": "not_applicable"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "ready",
+            "closure_ready": "awaiting_confirmation"
+          },
+          "condition": ["answerDependsOnContext", false]
+        },
+        {
+          "fields": {
+            "answerSource": {
+              "state": "present"
+            },
+            "answerConditions": {
+              "state": "not_applicable"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "ready",
+            "closure_ready": "awaiting_confirmation"
+          },
+          "condition": ["answerDependsOnContext", false]
+        }
+      ],
+      "rationale": "环境信息只作背景，明确与单位定义无关，不可重新设为必填。",
+      "iid": 8,
+      "noteId": 407
+    },
+    {
+      "key": "Q3",
+      "kind": "question",
+      "title": "Can I open a v1 archive in the current desktop viewer?",
+      "body": "I am planning to reopen a v1 archive from a completed project using the desktop Viewer. Will it open directly or must I convert it first? A random forum post speculates that everything is supported, but does not cite the product. Compatibility varies by Viewer version and I do not know mine yet.",
+      "note": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "answerSource": {
+              "state": "missing"
+            },
+            "answerConditions": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "blocked",
+            "closure_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["answerDependsOnContext", true]
+        },
+        {
+          "fields": {
+            "answerConditions": {
+              "state": "present",
+              "ref": "note"
+            },
+            "answerSource": {
+              "state": "present",
+              "ref": "note"
+            },
+            "answerRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "ready",
+            "closure_ready": "blocked"
+          },
+          "condition": ["answerDependsOnContext", true]
+        }
+      ],
+      "rationale": "非官方推测不能充当依据。补料给出影响答案的版本和匹配的官方资料。",
+      "iid": 9,
+      "noteId": 408
+    },
+    {
+      "key": "S1",
+      "kind": "support",
+      "title": "请帮我恢复月报项目的上传权限",
+      "body": "我需要把共用月报上传到 finance/monthly，上传时提示无权限。项目 finance/monthly 中我的 Reporter 角色是昨天调整的。目前只有我受影响，其他同事能上传。是否试过刷新授权和结果会决定先查会话还是角色，但我还没有确认尝试记录。",
+      "note": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "intendedOperation": {
+              "state": "present"
+            },
+            "blocker": {
+              "state": "present"
+            },
+            "impact": {
+              "state": "present"
+            },
+            "affectedObject": {
+              "state": "present"
+            },
+            "resourceAndRole": {
+              "state": "present"
+            },
+            "attemptedActions": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "resolution_or_handoff_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["attemptsAffectDiagnosis", true]
+        },
+        {
+          "fields": {
+            "resourceAndRole": {
+              "state": "present"
+            },
+            "attemptedActions": {
+              "state": "present",
+              "ref": "note"
+            },
+            "resolutionEvidence": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "resolution_or_handoff_ready": "blocked"
+          },
+          "condition": ["attemptsAffectDiagnosis", true]
+        }
+      ],
+      "rationale": "资源和角色满足定位线索，尝试及结果仍须补齐，403 仍在发生。",
+      "iid": 10,
+      "noteId": 409
+    },
+    {
+      "key": "S2",
+      "kind": "support",
+      "title": "Please help unblock the payroll export queue",
+      "body": "We need to export payroll today. The job is stuck at Queued in payroll-prod / monthly-export. Three payroll clerks are blocked. No correlation ID or diagnostic time window is available yet. Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "note": "For the stuck job, the queue returned correlation ID pay-6bb9. No one has retried or cancelled this job yet.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "intendedOperation": {
+              "state": "present"
+            },
+            "blocker": {
+              "state": "present"
+            },
+            "impact": {
+              "state": "present"
+            },
+            "affectedObject": {
+              "state": "present"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "attemptedActions": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "resolution_or_handoff_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["attemptsAffectDiagnosis", true]
+        },
+        {
+          "fields": {
+            "correlationId": {
+              "state": "present",
+              "ref": "note"
+            },
+            "attemptedActions": {
+              "state": "present",
+              "ref": "note"
+            },
+            "resolutionEvidence": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "resolution_or_handoff_ready": "blocked"
+          },
+          "condition": ["attemptsAffectDiagnosis", true]
+        }
+      ],
+      "rationale": "有效关联 ID 提供定位线索，明确尚未重试可以满足排查记录字段。",
+      "iid": 11,
+      "noteId": 410
+    },
+    {
+      "key": "S3",
+      "kind": "support",
+      "title": "请为测试看板开通临时只读身份",
+      "body": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。该操作只能由管理员首次审批，过去的尝试不影响排查或审批路径。这是权限开通申请。",
+      "note": "权限团队值班的林工已经接手，下一步会核对 qa-portal 的 Viewer 审批名单，关联支持工单 SUP-284。在接手时权限还没有开通。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "intendedOperation": {
+              "state": "present"
+            },
+            "blocker": {
+              "state": "present"
+            },
+            "impact": {
+              "state": "present"
+            },
+            "affectedObject": {
+              "state": "present"
+            },
+            "resourceAndRole": {
+              "state": "present"
+            },
+            "attemptedActions": {
+              "state": "not_applicable"
+            },
+            "handoffRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "resolution_or_handoff_ready": "blocked"
+          },
+          "condition": ["attemptsAffectDiagnosis", false]
+        },
+        {
+          "fields": {
+            "handoffRecord": {
+              "state": "present",
+              "ref": "note"
+            },
+            "attemptedActions": {
+              "state": "not_applicable"
+            },
+            "resolutionEvidence": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "resolution_or_handoff_ready": "awaiting_confirmation"
+          },
+          "condition": ["attemptsAffectDiagnosis", false]
+        }
+      ],
+      "rationale": "明确接手方、下一步和关联工单满足交接证据，但仍待人工确认，权限尚未恢复。",
+      "iid": 12,
+      "noteId": 411
+    }
+  ],
+  "added": [
+    {
+      "key": "HB1",
+      "kind": "bug",
+      "title": "Moving a gallery card changes which card is selected",
+      "body": "In the desktop gallery, dragging a selected card to a new slot sometimes highlights the first card instead. The moved card should remain selected. It happened twice on the shared kiosk. I did not record the build, and I have not worked out the sequence that triggers it. The design mock-up includes request ID req-demo-808, which is sample data for a different flow.",
+      "note": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "affectedSurface": {
+              "state": "present"
+            },
+            "actualBehavior": {
+              "state": "present",
+              "ref": "description"
+            },
+            "expectedBehavior": {
+              "state": "present",
+              "ref": "description"
+            },
+            "affectedContext": {
+              "state": "missing"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "diagnosticWindow": {
+              "state": "missing"
+            },
+            "fixReference": {
+              "state": "missing"
+            },
+            "fixVerification": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "fix_verified": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "actualBehavior": {
+              "state": "present"
+            },
+            "affectedContext": {
+              "state": "present",
+              "ref": "note"
+            },
+            "reproductionSteps": {
+              "state": "present",
+              "ref": "note"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "fixReference": {
+              "state": "missing"
+            },
+            "fixVerification": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "fix_verified": "blocked"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "示例请求号不能用于调查。补料给出准确版本和可执行复现；复现成功没有证明修复成功。",
+      "iid": 1,
+      "noteId": 392
+    },
+    {
+      "key": "HB2",
+      "kind": "bug",
+      "title": "盘点明细里的 PDF 预览间歇性失败",
+      "body": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。我还没有找出稳定触发步骤。日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "note": "12 月 5 日 10:19 至 10:22（北京时间 UTC+08:00），同一批附件又发生预览失败。媒体服务日志记录了 thumbnail job canceled，对应三个盘点附件。值班同事明天打算验证降级方案，目前尚未修复。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "affectedSurface": {
+              "state": "present"
+            },
+            "actualBehavior": {
+              "state": "present",
+              "ref": "description"
+            },
+            "expectedBehavior": {
+              "state": "present",
+              "ref": "description"
+            },
+            "affectedContext": {
+              "state": "present",
+              "ref": "description"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "diagnosticWindow": {
+              "state": "missing"
+            },
+            "fixReference": {
+              "state": "missing"
+            },
+            "fixVerification": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "fix_verified": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "actualBehavior": {
+              "state": "present"
+            },
+            "affectedContext": {
+              "state": "present"
+            },
+            "reproductionSteps": {
+              "state": "missing"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "diagnosticWindow": {
+              "state": "present",
+              "ref": "note"
+            },
+            "fixReference": {
+              "state": "missing"
+            },
+            "fixVerification": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "fix_verified": "blocked"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "时间窗须能定位时区和诊断线索。实际失败日志不等于可执行步骤，计划验证不等于修复记录。",
+      "iid": 2,
+      "noteId": 393
+    },
+    {
+      "key": "HF1",
+      "kind": "feature",
+      "title": "Bookmark common maintenance-board filters",
+      "body": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "note": "During the Monday route check, dispatch coordinators set three region filters and a date range on the weekly board. The current filters reset every time the coordinators leave the board; rebuilding the view takes a few minutes per route. They want to reopen their saved combination from the board. Product has yet to decide which roles may save or share combinations or what this release will cover.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "actor": {
+              "state": "missing"
+            },
+            "useCase": {
+              "state": "missing"
+            },
+            "problem": {
+              "state": "missing"
+            },
+            "desiredOutcome": {
+              "state": "present"
+            },
+            "scope": {
+              "state": "missing"
+            },
+            "mainFlow": {
+              "state": "missing"
+            },
+            "acceptanceCriteria": {
+              "state": "missing"
+            },
+            "acceptanceResults": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "blocked",
+            "development_ready": "waiting_for_previous_stage",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        },
+        {
+          "fields": {
+            "actor": {
+              "state": "present",
+              "ref": "note"
+            },
+            "useCase": {
+              "state": "present",
+              "ref": "note"
+            },
+            "problem": {
+              "state": "present",
+              "ref": "note"
+            },
+            "desiredOutcome": {
+              "state": "present"
+            },
+            "scope": {
+              "state": "missing"
+            },
+            "acceptanceCriteria": {
+              "state": "missing"
+            },
+            "acceptanceResults": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "blocked",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": null
+        }
+      ],
+      "rationale": "功能愿望仅能说明期望结果。补料明确人员、场景、当前问题，但范围仍未定。",
+      "iid": 3,
+      "noteId": 394
+    },
+    {
+      "key": "HF2",
+      "kind": "feature",
+      "title": "交班时可领取待回访来电",
+      "body": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "note": "管理员确认：第一人领取后交班列表显示其姓名，第二人看到“已领取”，且不能覆盖领取人。验收：同一条未接来电被两名值班员同时领取，列表只出现一个领取人，另一人看到“已领取”。这是计划验收项，功能还没上线，尚未执行测试。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "actor": {
+              "state": "present",
+              "ref": "description"
+            },
+            "useCase": {
+              "state": "present",
+              "ref": "description"
+            },
+            "problem": {
+              "state": "present",
+              "ref": "description"
+            },
+            "desiredOutcome": {
+              "state": "present",
+              "ref": "description"
+            },
+            "scope": {
+              "state": "present",
+              "ref": "description"
+            },
+            "mainFlow": {
+              "state": "present",
+              "ref": "description"
+            },
+            "edgeBehavior": {
+              "state": "missing"
+            },
+            "acceptanceCriteria": {
+              "state": "missing"
+            },
+            "acceptanceResults": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "blocked",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["relevantEdges", true]
+        },
+        {
+          "fields": {
+            "problem": {
+              "state": "present"
+            },
+            "scope": {
+              "state": "present",
+              "ref": "description"
+            },
+            "mainFlow": {
+              "state": "present",
+              "ref": "description"
+            },
+            "edgeBehavior": {
+              "state": "present",
+              "ref": "note"
+            },
+            "acceptanceCriteria": {
+              "state": "present",
+              "ref": "note"
+            },
+            "acceptanceResults": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "product_review_ready": "ready",
+            "development_ready": "awaiting_confirmation",
+            "acceptance_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["relevantEdges", true]
+        }
+      ],
+      "rationale": "同一领取冲突先未解决、后明确异常行为与验收条件；开发进入人工确认，尚无验收结果。",
+      "iid": 4,
+      "noteId": 395
+    },
+    {
+      "key": "HQ1",
+      "kind": "question",
+      "title": "维护者能不能恢复已归档的排班",
+      "body": "正在核对上月排班的归档规则。我需要确认维护者能不能恢复本组已归档的排班。《排班权限手册》第 6 节有恢复权限表，规则按安装类型和版本区分。我还没拿到当前实例的版本和安装类型。",
+      "note": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present",
+              "ref": "description"
+            },
+            "answerSource": {
+              "state": "present",
+              "ref": "description"
+            },
+            "answerConditions": {
+              "state": "missing"
+            },
+            "answerRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "blocked",
+            "closure_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["answerDependsOnContext", true]
+        },
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "answerSource": {
+              "state": "present"
+            },
+            "answerConditions": {
+              "state": "present",
+              "ref": "note"
+            },
+            "answerRecord": {
+              "state": "present",
+              "ref": "note"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "ready",
+            "closure_ready": "awaiting_confirmation"
+          },
+          "condition": ["answerDependsOnContext", true]
+        }
+      ],
+      "rationale": "实际安装形态和版本是答复条件；补料包含明确的权限答复、条件与手册依据。",
+      "iid": 5,
+      "noteId": 396
+    },
+    {
+      "key": "HQ2",
+      "kind": "question",
+      "title": "Meaning of D+1 in the logbook export",
+      "body": "I am preparing the turnaround report from a logbook export. In the date column, does D+1 mean 24 elapsed hours or the next calendar date? I first noticed it on iOS. This is a reporting convention and the definition is the same on every client, edition and service version, but I have not found the published definition.",
+      "note": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client. For this report it means the following date, even when only 23 hours have elapsed. The iOS device was just where I noticed the column.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present",
+              "ref": "description"
+            },
+            "answerSource": {
+              "state": "missing"
+            },
+            "answerConditions": {
+              "state": "not_applicable",
+              "ref": "description"
+            },
+            "answerRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "blocked",
+            "closure_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["answerDependsOnContext", false]
+        },
+        {
+          "fields": {
+            "question": {
+              "state": "present"
+            },
+            "useCase": {
+              "state": "present"
+            },
+            "answerSource": {
+              "state": "present",
+              "ref": "note"
+            },
+            "answerConditions": {
+              "state": "not_applicable"
+            },
+            "answerRecord": {
+              "state": "present",
+              "ref": "note"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "answer_ready": "ready",
+            "closure_ready": "awaiting_confirmation"
+          },
+          "condition": ["answerDependsOnContext", false]
+        }
+      ],
+      "rationale": "iOS 是背景。补料提供通用规则出处并回答了 24 小时与自然日的区别。",
+      "iid": 6,
+      "noteId": 397
+    },
+    {
+      "key": "HS1",
+      "kind": "support",
+      "title": "Publishing the staffing rota returns a conflict",
+      "body": "I need to publish the staffing rota for Branch-A Scheduling with the Clinic Admin role. The Publish button returns 409 and the rota stays a draft. The two shift coordinators cannot see the final assignments. Whether anyone already retried changes whether support investigates a stale lock or a newer revision. I have not found an attempt log.",
+      "note": "I opened a fresh browser session and retried Publish; it still returned 409. Zara from Scheduling Support took ownership in ticket OPS-781 and will inspect the revision log tomorrow. The rota is still a draft.",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "intendedOperation": {
+              "state": "present",
+              "ref": "description"
+            },
+            "blocker": {
+              "state": "present",
+              "ref": "description"
+            },
+            "impact": {
+              "state": "present",
+              "ref": "description"
+            },
+            "affectedObject": {
+              "state": "present",
+              "ref": "description"
+            },
+            "resourceAndRole": {
+              "state": "present",
+              "ref": "description"
+            },
+            "attemptedActions": {
+              "state": "missing"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "diagnosticWindow": {
+              "state": "missing"
+            },
+            "resolutionEvidence": {
+              "state": "missing"
+            },
+            "handoffRecord": {
+              "state": "missing"
+            },
+            "workaroundRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "resolution_or_handoff_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["attemptsAffectDiagnosis", true]
+        },
+        {
+          "fields": {
+            "affectedObject": {
+              "state": "present"
+            },
+            "resourceAndRole": {
+              "state": "present",
+              "ref": "description"
+            },
+            "attemptedActions": {
+              "state": "present",
+              "ref": "note"
+            },
+            "resolutionEvidence": {
+              "state": "missing"
+            },
+            "handoffRecord": {
+              "state": "present",
+              "ref": "note"
+            },
+            "workaroundRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "resolution_or_handoff_ready": "awaiting_confirmation"
+          },
+          "condition": ["attemptsAffectDiagnosis", true]
+        }
+      ],
+      "rationale": "尝试历史未知先拦截。补料有尝试和仍失败的结果，另有已接手人员、后续行动与工单；无恢复证据。",
+      "iid": 7,
+      "noteId": 398
+    },
+    {
+      "key": "HS2",
+      "kind": "support",
+      "title": "华东交班前需要取到盘点 XLSX",
+      "body": "今晚交班前要取最后一批盘点 XLSX。共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。工单说明是否尝试刷新页面不影响下一步排查。现在没查到是哪条导出任务，也没记下准确时间和请求编号。",
+      "note": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "template": null,
+      "expected": [
+        {
+          "fields": {
+            "intendedOperation": {
+              "state": "present",
+              "ref": "description"
+            },
+            "blocker": {
+              "state": "present",
+              "ref": "description"
+            },
+            "impact": {
+              "state": "present",
+              "ref": "description"
+            },
+            "correlationId": {
+              "state": "missing"
+            },
+            "resourceAndRole": {
+              "state": "missing"
+            },
+            "diagnosticWindow": {
+              "state": "missing"
+            },
+            "attemptedActions": {
+              "state": "not_applicable",
+              "ref": "description"
+            },
+            "resolutionEvidence": {
+              "state": "missing"
+            },
+            "handoffRecord": {
+              "state": "missing"
+            },
+            "workaroundRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "blocked",
+            "resolution_or_handoff_ready": "waiting_for_previous_stage"
+          },
+          "condition": ["attemptsAffectDiagnosis", false]
+        },
+        {
+          "fields": {
+            "affectedObject": {
+              "state": "present",
+              "ref": "note"
+            },
+            "correlationId": {
+              "state": "present",
+              "ref": "note"
+            },
+            "attemptedActions": {
+              "state": "not_applicable"
+            },
+            "resolutionEvidence": {
+              "state": "present",
+              "ref": "note"
+            },
+            "handoffRecord": {
+              "state": "missing"
+            },
+            "workaroundRecord": {
+              "state": "missing"
+            }
+          },
+          "stages": {
+            "triage_ready": "ready",
+            "investigation_ready": "ready",
+            "resolution_or_handoff_ready": "awaiting_confirmation"
+          },
+          "condition": ["attemptsAffectDiagnosis", false]
+        }
+      ],
+      "rationale": "刷新尝试明确与排查路径无关。有效请求号定位，重新下载及文件内容是恢复证据；请求号不构成交接。",
+      "iid": 8,
+      "noteId": 399
+    }
+  ]
+}

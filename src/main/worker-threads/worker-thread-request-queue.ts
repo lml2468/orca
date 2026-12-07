@@ -7,6 +7,7 @@ import { UTILITY_WORKER_HOST_PAUSED } from '../utility-worker-host/utility-worke
 export type WorkerThreadRequestQueueOptions<TRequest> = {
   factory: WorkerThreadFactory
   idleTeardownMs: number
+  keepWorkerAlive?: boolean
   /** Consecutive deaths after which the remaining queue is failed rather than respawned. */
   maxConsecutiveDeaths: number
   /** Omit for an unbounded queue. */
@@ -56,6 +57,7 @@ export class WorkerThreadRequestQueue<
     this.host = new LazyWorkerThreadHost<TResponse>({
       factory: options.factory,
       idleTeardownMs: options.idleTeardownMs,
+      keepWorkerAlive: options.keepWorkerAlive,
       onMessage: (response) => this.onMessage(response),
       onError: (error) => this.onWorkerFault(error),
       onExit: (code) => this.onWorkerExit(code),

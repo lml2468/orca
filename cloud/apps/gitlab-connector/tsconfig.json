@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "rootDir": "../../..",
+    "noUncheckedIndexedAccess": false,
+    "declaration": false,
+    "noEmit": true,
+    "paths": {
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src"]
+}

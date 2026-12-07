@@ -9,6 +9,7 @@ import { WEB_CLIENT_INDEX_FILENAME } from '../../../shared/web-client/bundled-we
 export const ORCAD_USAGE = `orcad — the Orca runtime served without Electron.
 
 Usage: orcad [options]
+       orcad gitlab-triage --help
 
 Options:
   --port <n>               WebSocket port, 0-65535; 0 picks a free port.
@@ -39,6 +40,7 @@ Options:
 
 Environment:
   ORCA_USER_DATA           Data directory for this instance's profile and state.
+  ORCA_GITLAB_TRIAGE_BOT_CONFIG  Optional absolute path to the GitLab triage Bot configuration.
 `
 
 type OrcadCommandArguments = OrcadOptions & { help?: boolean }

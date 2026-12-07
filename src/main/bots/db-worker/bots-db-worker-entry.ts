@@ -6,6 +6,13 @@ import { callBotItemsOp, isBotItemsOp } from '../bot-items-ops'
 import { BotItemsStore } from '../bot-items-store'
 import { callBotWorkOp, isBotWorkOp } from '../bot-work-ops'
 import { BotWorkStore } from '../bot-work-store'
+import { GitLabTriageStore } from '../../gitlab/triage/gitlab-triage-store'
+import { callGitLabTriageOp, isGitLabTriageOp } from '../../gitlab/triage/gitlab-triage-inbox'
+import { GitLabTriageBotStore } from '../gitlab-triage/gitlab-triage-bot-store'
+import {
+  callGitLabTriageBotOp,
+  isGitLabTriageBotOp
+} from '../gitlab-triage/gitlab-triage-bot-store-ops'
 import { OctoInboxStore } from '../../octo-im/octo-inbox-store'
 import { callOctoInboxOp, isOctoInboxOp } from '../../octo-im/octo-inbox-ops'
 import type {
@@ -59,11 +66,37 @@ function openOcto(path: string): OpenStore {
   }
 }
 
+function openGitLabTriage(path: string): OpenStore {
+  const store = new GitLabTriageStore(path)
+  return {
+    call: (op, args) =>
+      isGitLabTriageOp(op)
+        ? { found: true, value: callGitLabTriageOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.close()
+  }
+}
+
+function openGitLabTriageBot(path: string): OpenStore {
+  const store = new GitLabTriageBotStore(path)
+  return {
+    call: (op, args) =>
+      isGitLabTriageBotOp(op)
+        ? { found: true, value: callGitLabTriageBotOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.close()
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
   work: openWork,
-  octo: openOcto
+  octo: openOcto,
+  'gitlab-triage': openGitLabTriage,
+  'gitlab-triage-bot': openGitLabTriageBot
 }
 
 const opened = new Map<string, OpenStore>()

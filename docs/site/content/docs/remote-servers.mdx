@@ -291,6 +291,67 @@ On a packaged macOS app, `orca serve` uses the desktop app's server, which needs
 ORCA_SERVE_RUNTIME=orcad orca serve --pairing-address 100.64.1.20
 ```
 
+## Run GitLab Issue triage on an Orca Host
+
+Run the standalone GitLab Connector on the internal network. Give it a GitLab
+project token restricted to `read_api` and separate secrets for webhook delivery
+and Connector access. Point GitLab's Issue and Comment events to the Connector's
+HTTPS callback. The Connector saves deliveries even when Orca is unavailable.
+
+Select an existing Bot on the Orca runtime that will consume the project feed.
+This can be your desktop or a long-running internal Orca Host. Get its exact ID
+with `orca bot list --json`. The Bot uses its existing agent, model, and account
+settings for triage. Configure those in the Bot itself.
+Set `ORCA_GITLAB_TRIAGE_BOT_CONFIG` on the Host to the absolute path of a private
+JSON file. For each approved project, add an entry with the Bot's ID and the
+Connector binding it can read.
+
+```json
+[
+  {
+    "botId": "your-bot-id",
+    "connectorUrl": "https://connector.example.internal",
+    "hookId": "hook-id-returned-by-bind",
+    "projectId": 123,
+    "consumerToken": "the-project-consumer-token",
+    "policy": {
+      "typeLabels": { "bug": 456 },
+      "areaLabels": [{ "area": "desktop", "labelId": 789 }]
+    }
+  }
+]
+```
+
+The bound Bot extracts evidence in a tool-free background conversation and
+applies the versioned stage rules on its Orca runtime. It sends a summary to its
+Orca chat. Use `orcad gitlab-triage results <hook-id>` for the full results.
+Run `orcad gitlab-triage preview <hook-id> <issue-iid>` on the same profile
+while the Host is running to assess one Issue without saving a triage result
+or moving the feed cursor. Export the Bot's templates with
+`orcad gitlab-triage templates <directory>`.
+
+Live triage requires an existing, enabled Bot on the Host. Pause the Bot in Orca
+to suspend triage while the Connector continues saving events. The Host resumes
+from its saved cursor when you unpause the Bot. This
+workflow is read-only in GitLab.
+
+For the first internal project, verify GitLab can deliver an Issue Hook and a
+Note Hook to the Connector over HTTPS. Confirm the Orca runtime can read the
+bound feed and its Bot can complete an assessment using its existing account.
+Install the four templates in the project's default branch under
+`.gitlab/issue_templates/` and check an Issue before and after a human note.
+Record both delivery IDs, the cited evidence, stage changes, the Connector
+image digest, and the GitLab API methods observed during the run.
+
+For changes to the classification, evidence, or stage rules, run
+`pnpm eval:bot-automations gitlab-issue-triage`. It replays recorded responses
+for 20 synthetic Issues before and after a note and checks stage decisions and
+citation sources offline.
+
+For an upgrade from the embedded receiver, move the project webhook to the
+standalone Connector and configure a Bot assignment. Legacy Host records remain
+available through the historical `gitlab-triage` commands.
+
 ## Desktop app or `orca serve`?
 
 |               | Desktop app on the server             | `orca serve`                                       |

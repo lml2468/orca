@@ -14,6 +14,7 @@ export class LazyWorkerThreadHost<TResponse> {
     private readonly options: {
       factory: WorkerThreadFactory
       idleTeardownMs: number
+      keepWorkerAlive?: boolean
       onMessage: (response: TResponse) => void
       onError: (error: Error) => void
       onExit: (code: number) => void
@@ -63,7 +64,9 @@ export class LazyWorkerThreadHost<TResponse> {
         worker.off('exit', onExit)
       }
       // Never keep the app alive for background work.
-      worker.unref?.()
+      if (!this.options.keepWorkerAlive) {
+        worker.unref?.()
+      }
       this.worker = worker
       this.lastSpawnFailure = undefined
       return worker

@@ -1,0 +1,2900 @@
+{
+  "B1:issue": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 4,
+        "affectedContext": 2,
+        "reproductionSteps": 2,
+        "correlationId": 2,
+        "diagnosticWindow": 2,
+        "fixReference": 2,
+        "fixVerification": 2
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 1,
+      "quote": "从订单页下载的发票是空白页",
+      "reason": "该问题描述了从订单页下载发票时遇到的问题，发票内容为空白页。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "发票 PDF 只有空白页",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 4,
+      "quote": "发票应包含订单号和金额。",
+      "reason": "引文直接、完整地回答了预期行为。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。",
+      "reason": "版本为 Web 3.14.2",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "引文提到‘目前没能稳定重现，也没有复现步骤。’，表明没有具体的复现步骤。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:correlationId": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。",
+      "reason": "未提及具体的请求标识",
+      "verdict": "insufficient"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。",
+      "reason": "未提供具体的时间或时间窗，也未提及任何可定位的诊断线索。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "该描述中提到升级到 Web 3.14.2 后出现了问题，但没有明确指出是哪个修复版本或 MR。因此，无法直接从这段描述中得出具体的修复版本或 MR。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "引文提到目前没能稳定重现，也没有复现步骤。",
+      "verdict": "insufficient"
+    }
+  },
+  "B2:issue": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 4,
+        "affectedContext": 2,
+        "reproductionSteps": 2,
+        "correlationId": 2,
+        "diagnosticWindow": 2,
+        "fixReference": 2,
+        "fixVerification": 2
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 3,
+      "quote": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list.",
+      "reason": "描述中提到在Windows 11上的inventory desktop build 5.2版本中，同步操作有时会丢失列表中的最后一个项目。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list. All synchronized items should remain visible. There are no reliable reproduction steps or request IDs. The previous report said it happened around 10 but gave no timezone.",
+      "reason": "描述中提到在某些情况下，同步会从列表中删除最后一个项目，但所有同步的项目应该仍然可见。",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 2,
+      "quote": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list. All synchronized items should remain visible.",
+      "reason": "直接陈述了预期行为：所有同步的项目都应该保持可见。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 2,
+      "quote": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list. All synchronized items should remain visible. There are no reliable reproduction steps or request IDs. The previous report said it happened around 10 but gave no timezone.",
+      "reason": "版本为 build 5.2，运行环境为 Windows 11。",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 2,
+      "quote": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list. All synchronized items should remain visible. There are no reliable reproduction steps or request IDs. The previous report said it happened around 10 but gave no timezone.",
+      "reason": "虽然提到了一些背景信息，但没有提供具体的复现步骤或请求ID。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:correlationId": {
+      "ref": 2,
+      "quote": "There are no reliable reproduction steps or request IDs.",
+      "reason": "未提供请求标识",
+      "verdict": "insufficient"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": 6,
+      "quote": "The previous report said it happened around 10 but gave no timezone.",
+      "reason": "提到时间是10点，但没有提供时区信息",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": 2,
+      "quote": "In inventory desktop build 5.2 on Windows 11, a sync sometimes drops the last item from the list. All synchronized items should remain visible. There are no reliable reproduction steps or request IDs. The previous report said it happened around 10 but gave no timezone.",
+      "reason": "引文未直接提及修复版本或 MR，仅描述了缺陷现象。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供对修复的验证及其实际结果。描述中提到这是一个偶尔发生的同步问题，但没有提供具体的验证步骤或实际结果。",
+      "verdict": "insufficient"
+    }
+  },
+  "B3:issue": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 2,
+      "quote": "The Export button used to remain visible on saved filters. In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one. On this page the button should still be available. I could not isolate the exact trigger yet.",
+      "reason": "描述中提到导出按钮在保存的过滤器中曾经可见，但在Portal 4.2.1的Firefox 133中打开后立即消失。这表明受影响的功能是导出按钮。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 4,
+      "quote": "In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one.",
+      "reason": "引文描述了在打开一个保存的过滤器后，导出按钮立即消失。这直接回答了实际异常的问题。",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 3,
+      "quote": "The Export button used to remain visible on saved filters.",
+      "reason": "引文明确说明了预期行为，即导出按钮在保存的过滤器中应保持可见。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 2,
+      "quote": "In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one.",
+      "reason": "Portal 4.2.1, Firefox 133",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 4,
+      "quote": "In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one.",
+      "reason": "描述中提到在打开一个保存的过滤器后，导出按钮立即消失。这提供了一个具体的触发条件和操作步骤。",
+      "verdict": "supported"
+    },
+    "verify:bug:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答correlationId的字段",
+      "verdict": "insufficient"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提到与诊断窗口或时间相关的具体信息。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答修复版本或MR的句子",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供关于修复验证的具体信息或结果。",
+      "verdict": "insufficient"
+    }
+  },
+  "F1:issue": {
+    "classification": {
+      "kind": "feature",
+      "ref": 1
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 1,
+        "useCase": 2,
+        "problem": 4,
+        "desiredOutcome": 5,
+        "scope": 3,
+        "mainFlow": 2,
+        "edgeBehavior": 3,
+        "acceptanceCriteria": 3,
+        "acceptanceResults": 3
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "财务审核员",
+      "verdict": "supported"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "具体活动是财务审核员每月关账时导出对账记录。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 4,
+      "quote": "当前只能逐条复制金额，容易漏行。",
+      "reason": "当前只能逐条复制金额，容易漏行。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 5,
+      "quote": "希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "明确指出用户期望的结果是下载指定月份的 CSV 文件，并核对全部记录。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 3,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。",
+      "reason": "明确指出财务审核员需要按结算月份导出对账记录。",
+      "verdict": "supported"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "引文直接、完整地回答了主要操作流程。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 2,
+      "quote": "当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "引文描述了在当前系统中，财务审核员逐条复制金额时容易漏行，以及他们希望一次下载指定月份的 CSV 文件以核对全部记录。这间接说明了在当前系统中，财务审核员在导出对账记录时可能会遇到的问题，但没有直接说明权限、失败、重试、兼容性等异常行为。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 2,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "未提供具体的前置条件和可测量的预期行为",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到明确的验收结果描述。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确提到任何会影响交付的关键异常或边界情况。所有描述都集中在功能需求和当前流程的问题上，没有提及具体的边界条件或异常情况。因此，条件未被满足。",
+      "verdict": "insufficient"
+    }
+  },
+  "F2:issue": {
+    "classification": {
+      "kind": "feature",
+      "ref": 2
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 1,
+        "useCase": 1,
+        "problem": 1,
+        "desiredOutcome": 1,
+        "scope": 1,
+        "mainFlow": 1,
+        "edgeBehavior": 1,
+        "acceptanceCriteria": 1,
+        "acceptanceResults": 1
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "The quote does not explicitly mention any specific user role. It is a request for a feature, but does not specify who would be using or benefiting from this feature.",
+      "verdict": "insufficient"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "具体的使用场景是用户在窄屏设备上查看收据。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 1,
+      "quote": "Could we add a mobile-friendly receipt layout?",
+      "reason": "询问是否可以添加一个适合移动设备的收据布局。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "用户期望的期望结果是为窄屏幕添加紧凑的收据布局。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "该描述明确指出了范围，即为窄屏幕添加紧凑的收据布局。",
+      "verdict": "supported"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "引文直接、完整地回答了主要操作流程。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供关于权限、失败、重试、兼容性等异常行为的具体描述",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "虽然提到了屏幕尺寸较小的情况，但没有明确具体的设置或触发条件，也没有明确的可测量的预期行为。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到关于验收结果的具体描述。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": null,
+      "quote": null,
+      "reason": "The provided evidence does not mention any relevant exceptions or boundaries that could affect the delivery. The description and title are focused on adding a mobile-friendly layout without any indication of critical scenarios or issues.",
+      "verdict": "insufficient"
+    }
+  },
+  "F3:issue": {
+    "classification": {
+      "kind": "feature",
+      "ref": 5
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 2,
+        "useCase": 2,
+        "problem": 2,
+        "desiredOutcome": 5,
+        "scope": 1,
+        "mainFlow": 1,
+        "edgeBehavior": 1,
+        "acceptanceCriteria": 1,
+        "acceptanceResults": 1
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。",
+      "reason": "仓库调度员",
+      "verdict": "supported"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。",
+      "reason": "描述了具体的使用场景，仓库调度员每天根据发货提醒分拣包裹。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 2,
+      "quote": "希望在提醒邮件正文里直接看到对应项目编号。",
+      "reason": "直接引用了希望在提醒邮件中显示项目编号的需求。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 5,
+      "quote": "希望在提醒邮件正文里直接看到对应项目编号。",
+      "reason": "明确指出希望在提醒邮件中直接看到项目编号。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 2,
+      "quote": "现在项目编号只在后台，需要反复切换页面。",
+      "reason": "明确排除了项目编号在发货提醒邮件中的存在。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。现在项目编号只在后台，需要反复切换页面。希望在提醒邮件正文里直接看到对应项目编号。",
+      "reason": "描述了仓库调度员的操作流程，包括从后台切换到提醒邮件查看项目编号。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 5,
+      "quote": "希望在提醒邮件正文里直接看到对应项目编号。",
+      "reason": "该句描述了用户希望在邮件中看到项目编号，但未提及权限、失败、重试、兼容性等异常行为。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": null,
+      "quote": null,
+      "reason": "引文中没有提供具体的前置条件或可测量的预期行为。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": null,
+      "quote": null,
+      "reason": "原文中没有提及具体的验收检查及其结果。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确提到任何关键异常或边界情况，也没有明确说明没有关键异常或边界情况。因此，无法判断该条件是否满足。",
+      "verdict": "insufficient"
+    }
+  },
+  "Q1:issue": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 1,
+      "quote": "我们在配置项目归档，需要确认 Maintainer 角色能不能修改分组的归档保留时间。",
+      "reason": "用户明确询问了 Maintainer 角色是否有权限修改分组的归档保留时间。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 2,
+      "quote": "我们在配置项目归档，需要确认 Maintainer 角色能不能修改分组的归档保留时间。",
+      "reason": "配置项目归档，确认 Maintainer 角色能否修改分组的归档保留时间",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供具体的角色、版本、安装类型或其他所需值。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerSource": {
+      "ref": 4,
+      "quote": "《归档管理手册》第 4 节的权限表明确按版本和安装类型区分。",
+      "reason": "引文指出了一个具体的文档（《归档管理手册》）和相关章节（第 4 节），但未直接回答问题。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerRecord": {
+      "ref": 4,
+      "quote": "《归档管理手册》第 4 节的权限表明确按版本和安装类型区分。",
+      "reason": "该引文未直接回答 Maintainer 角色能否修改分组的归档保留时间，仅提到权限表按版本和安装类型区分。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 2,
+      "quote": "《归档管理手册》第 4 节的权限表明确按版本和安装类型区分。",
+      "reason": "证据2明确指出权限表按版本和安装类型区分，这表明答案确实取决于版本、角色、客户端或部署条件。因此，该条件适用于此问题。其余证据虽然提及版本和类型，但未直接支持答案依赖于这些因素。",
+      "verdict": "applies"
+    }
+  },
+  "Q2:issue": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 4,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "引文直接、完整地回答了 KiB 的定义。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 2,
+      "quote": "核对存储报表时，想确认 KiB 是 1000 还是 1024 字节。《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "核对存储报表时确认 KiB 的单位",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "引文直接、完整地回答了会改变答案的版本、角色、客户端或部署条件。",
+      "verdict": "supported"
+    },
+    "verify:question:answerSource": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "引文直接、完整地回答了 KiB 的定义。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "直接引用了答案及其依据",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "证据2明确指出《容量单位约定》§2对所有版本、角色和客户端使用同一个定义，这意味着答案确实是一个普遍适用的规则，不依赖于版本、角色、客户端或部署条件。因此，该条件应被排除。证据3和4虽然部分重复，但未提供新信息，不足以改变结论。证据1仅描述了报表中的术语，未涉及版本、角色、客户端或部署条件，因此不足以判断条件。因此，证据2足以决定条件应被排除。",
+      "verdict": "excluded"
+    }
+  },
+  "Q3:issue": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 2,
+      "quote": "I am planning to reopen a v1 archive from a completed project using the desktop Viewer. Will it open directly or must I convert it first?",
+      "reason": "明确询问了能否直接打开v1存档。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 3,
+      "quote": "I am planning to reopen a v1 archive from a completed project using the desktop Viewer.",
+      "reason": "直接引用了用户计划进行的具体活动。",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 6,
+      "quote": "Compatibility varies by Viewer version and I do not know mine yet.",
+      "reason": "提到兼容性取决于 Viewer 版本，但当前未知。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerSource": {
+      "ref": 6,
+      "quote": "Compatibility varies by Viewer version and I do not know mine yet.",
+      "reason": "引文指出了兼容性因 Viewer 版本而异，且用户不确定自己的版本。这表明没有明确的文档或规则直接回答这个问题。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerRecord": {
+      "ref": 2,
+      "quote": "I am planning to reopen a v1 archive from a completed project using the desktop Viewer. Will it open directly or must I convert it first?",
+      "reason": "This sentence directly asks about the ability to open a v1 archive in the current desktop viewer without conversion.",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 2,
+      "quote": "Compatibility varies by Viewer version and I do not know mine yet.",
+      "reason": "The evidence indicates that the answer to the question depends on the Viewer version, which is unknown. This aligns with the condition that a dependency on the Viewer version (a form of 'deployment condition') establishes 'applies'.",
+      "verdict": "applies"
+    }
+  },
+  "S1:issue": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "我需要把共用月报上传到 finance/monthly，上传时提示无权限。",
+      "reason": "用户需要上传共用月报到指定项目",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 2,
+      "quote": "上传时提示无权限。",
+      "reason": "明确指出在上传文件时遇到权限问题。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 5,
+      "quote": "目前只有我受影响，其他同事能上传。",
+      "reason": "明确指出只有报告人本人受到影响，其他同事可以正常上传。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 2,
+      "quote": "我需要把共用月报上传到 finance/monthly，上传时提示无权限。",
+      "reason": "明确指出了受影响的项目名称为 finance/monthly。",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未在提供的证据中找到与可查询的请求 ID 相关的信息。",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "项目 finance/monthly 中我的 Reporter 角色是昨天调整的。",
+      "reason": "明确指出了受影响的资源（finance/monthly）及其角色（Reporter）。",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提到偶发问题的时间窗和相关运行环境的信息。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 2,
+      "quote": "我还没有确认尝试记录。",
+      "reason": "这是一个关于是否尝试过刷新授权的问题，而不是一个明确的行动和结果。因此，不符合要求。此外，其他描述也没有提供任何具体的行动和结果。因此，没有明确的故障排除记录。确认_none。",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接验证恢复成功的证据",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供具体的绕过方式、适用范围及遗留事项。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确提到接手方、下一步行动或关联记录。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确提到过去的尝试如何影响当前的排查路径。虽然提到了角色调整和权限问题，但没有直接说明这些尝试对诊断过程有影响。因此，无法确认该条件是否满足。因此，证据不足。",
+      "verdict": "insufficient"
+    }
+  },
+  "S2:issue": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "intendedOperation": 2,
+        "blocker": 2,
+        "impact": 2,
+        "affectedObject": 2,
+        "correlationId": 2,
+        "resourceAndRole": 2,
+        "diagnosticWindow": 2,
+        "attemptedActions": 2,
+        "resolutionEvidence": 2,
+        "workaroundRecord": 2,
+        "handoffRecord": 2
+      }
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "We need to export payroll today.",
+      "reason": "直接陈述了用户需要完成的操作是导出工资单。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 2,
+      "quote": "The job is stuck at Queued in payroll-prod / monthly-export. Three payroll clerks are blocked. No correlation ID or diagnostic time window is available yet. Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "明确指出工作项卡在排队状态，导致三个工资核算员被阻塞。同时提到没有可用的关联ID或诊断时间窗口，支持团队表示是否有人重试会影响他们检查旧工作还是新工作。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 2,
+      "quote": "We need to export payroll today. The job is stuck at Queued in payroll-prod / monthly-export. Three payroll clerks are blocked.",
+      "reason": "描述中明确提到了需要导出工资单，且有三个工资单处理人员被阻塞。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 2,
+      "quote": "The job is stuck at Queued in payroll-prod / monthly-export.",
+      "reason": "明确指出了具体的资源，即 payroll-prod / monthly-export。",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": 2,
+      "quote": "No correlation ID or diagnostic time window is available yet.",
+      "reason": "明确指出没有 correlation ID",
+      "verdict": "supported"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "The job is stuck at Queued in payroll-prod / monthly-export.",
+      "reason": "描述中提到任务卡在了 payroll-prod / monthly-export 资源上。",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": 2,
+      "quote": "No correlation ID or diagnostic time window is available yet.",
+      "reason": "引文明确指出没有诊断时间窗口",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 3,
+      "quote": "We need to export payroll today.",
+      "reason": "None of the evidence indicates any troubleshooting actions have been attempted.",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": 2,
+      "quote": "Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "此引文表明支持团队提到有人是否重试过将影响他们检查旧任务还是新任务，但并未直接说明实际的重试情况。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 2,
+      "quote": "Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "此引文提供了支持方的建议，但未直接说明绕过方式、适用范围及遗留事项。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": 2,
+      "quote": "Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "This quote suggests that there is a next action (checking if someone retried) and a tracking reference (inspecting an old job or a new one), but it does not explicitly mention a recipient or a clear next step.",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": 2,
+      "quote": "Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "The evidence entry from the description states that past attempts (whether anyone retried) will change the path of investigation. This directly supports the condition that 'attemptsAffectDiagnosis' applies when past attempts change what gets investigated or approved.",
+      "verdict": "applies"
+    }
+  },
+  "S3:issue": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。该操作只能由管理员首次审批，过去的尝试不影响排查或审批路径。这是权限开通申请。",
+      "reason": "用户需要查看特定的报告仪表盘，但当前没有 Viewer 权限，需要管理员进行权限审批。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出当前 Viewer 权限未授予，导致无法自查。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出只有报告人一人无法自查，没有提及其他受影响的人或工作流。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出了受影响的资源是 qa-portal/report-dashboard。",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答 correlationId 的原句。",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出了资源为 qa-portal/report-dashboard，角色为 Viewer。",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答偶发问题的时间窗和相关运行环境的引文。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 3,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "没有提及任何已尝试的操作或结果，且仅为描述问题情况。",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有直接描述恢复后的实际验证或确认原问题已解决的内容。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。该操作只能由管理员首次审批，过去的尝试不影响排查或审批路径。这是权限开通申请。",
+      "reason": "该描述中没有提供具体的绕过方式、适用范围及遗留事项，仅说明了当前权限状态和审批流程。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确指出接手方、下一步行动及关联记录。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中的描述明确指出'过去的尝试不影响排查或审批路径'，这与所需条件'以前的尝试会改变当前排查路径'相矛盾。因此，这些证据排除了该条件。因此，没有适用或排除的证据条目。",
+      "verdict": "excluded"
+    }
+  },
+  "B1:note": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 4,
+        "affectedContext": 2,
+        "reproductionSteps": 2,
+        "correlationId": 6,
+        "diagnosticWindow": 6,
+        "fixReference": 3,
+        "fixVerification": 2
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 1,
+      "quote": "从订单页下载的发票是空白页",
+      "reason": "描述了用户遇到的问题，即下载的发票是空白页。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "发票 PDF 只有空白页",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 4,
+      "quote": "发票应包含订单号和金额。",
+      "reason": "引文直接、完整地回答了预期行为。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。",
+      "reason": "版本为 Web 3.14.2",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "引文提到升级到 Web 3.14.2 后，但没有提供具体的复现步骤。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:correlationId": {
+      "ref": 6,
+      "quote": "查到这次生成空白 PDF 的服务端请求号是 req-inv-7f31，运维可在 invoice.render 中按此号检索。",
+      "reason": "req-inv-7f31",
+      "verdict": "supported"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供具体的时间或时间窗，也没有提到可定位的诊断线索。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。",
+      "reason": "该问题是在升级到 Web 3.14.2 后出现的，但没有明确指出是哪个修复版本或 MR 解决了这个问题。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": 2,
+      "quote": "昨晚升级到 Web 3.14.2 后，订单详情页下载的发票 PDF 只有空白页。发票应包含订单号和金额。目前没能稳定重现，也没有复现步骤。",
+      "reason": "引文提到目前没能稳定重现，也没有复现步骤。",
+      "verdict": "insufficient"
+    }
+  },
+  "B2:note": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 2,
+        "actualBehavior": 2,
+        "expectedBehavior": 4,
+        "affectedContext": 2,
+        "reproductionSteps": 2,
+        "correlationId": 2,
+        "diagnosticWindow": 7,
+        "fixReference": 2,
+        "fixVerification": 2
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "具体的时间和操作，表明在特定的同步操作中，最后一个项目被移除。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "具体描述了同步过程中丢失最后一个项目的实例。",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 4,
+      "quote": "All synchronized items should remain visible.",
+      "reason": "直接陈述了预期行为",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "具体的时间、日期、时区和构建版本明确指出是 inventory desktop build 5.2。",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "This log entry provides a specific time window and an exact action that can be followed to reproduce the issue, which is the dropping of the last item (SKU ZX-22) during a specific sync operation.",
+      "verdict": "supported"
+    },
+    "verify:bug:correlationId": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "SKU ZX-22 is mentioned as the item that was dropped, and the inventory-sync worker logged the event.",
+      "verdict": "supported"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "具体的时间和时区信息，以及同步工人日志记录的事件",
+      "verdict": "supported"
+    },
+    "verify:bug:fixReference": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "证据中提到具体的修复时间、时间范围和具体的日志记录，但没有明确指出是哪个变更或MR修复了这个问题。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": 7,
+      "quote": "On 5 December 2026 from 10:07 to 10:11 UTC+08:00 it dropped SKU ZX-22 again, on the same build. The inventory-sync worker logged \"dropped final item ZX-22\" during that window.",
+      "reason": "This quote provides a specific instance where the issue was observed, and the inventory-sync worker logged the event, which can be considered a verification of the fix in the original scenario.",
+      "verdict": "supported"
+    }
+  },
+  "B3:note": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 3,
+        "affectedContext": 2,
+        "reproductionSteps": 2,
+        "correlationId": 7,
+        "diagnosticWindow": 7,
+        "fixReference": 10,
+        "fixVerification": 10
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 7,
+      "quote": "Repro on Firefox 133: sign in as an Editor, open Reports, choose Saved filters > Monthly, then switch to Grid view. Export disappears.",
+      "reason": "Export button disappears when switching to Grid view from Saved filters > Monthly in Reports section for an Editor user on Firefox 133.",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "The Export button used to remain visible on saved filters. In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one. On this page the button should still be available. I could not isolate the exact trigger yet.",
+      "reason": "引文描述了Export按钮在打开保存的过滤器后消失的情况，但没有具体说明实际行为。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 2,
+      "quote": "The Export button used to remain visible on saved filters. In Portal 4.2.1 on Firefox 133 it disappears immediately after I open one. On this page the button should still be available. I could not isolate the exact trigger yet.",
+      "reason": "引文直接、完整地回答了预期行为。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 7,
+      "quote": "Repro on Firefox 133: sign in as an Editor, open Reports, choose Saved filters > Monthly, then switch to Grid view. Export disappears. Request ID req-demo-500 is from an unrelated billing example; this issue has no request ID.",
+      "reason": "版本为Portal 4.2.1，浏览器为Firefox 133，环境为Grid视图。",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 8,
+      "quote": "Repro on Firefox 133: sign in as an Editor, open Reports, choose Saved filters > Monthly, then switch to Grid view.",
+      "reason": "This quote provides concrete actions that another person can follow to reproduce the issue, which is the exact trigger for the disappearance of the Export button.",
+      "verdict": "supported"
+    },
+    "verify:bug:correlationId": {
+      "ref": 10,
+      "quote": "Request ID req-demo-500 is from an unrelated billing example; this issue has no request ID.",
+      "reason": "明确指出该问题没有请求ID",
+      "verdict": "insufficient"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": 9,
+      "quote": "Export disappears.",
+      "reason": "描述了Export按钮消失的现象，但没有提供具体的时间或时间窗信息。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": 8,
+      "quote": "Repro on Firefox 133: sign in as an Editor, open Reports, choose Saved filters > Monthly, then switch to Grid view.",
+      "reason": "未提及修复版本或 MR",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": 7,
+      "quote": "Repro on Firefox 133: sign in as an Editor, open Reports, choose Saved filters > Monthly, then switch to Grid view. Export disappears.",
+      "reason": "引文描述了复现步骤和实际结果，但未提供修复验证。",
+      "verdict": "insufficient"
+    }
+  },
+  "F1:note": {
+    "classification": {
+      "kind": "feature",
+      "ref": 1
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 1,
+        "useCase": 2,
+        "problem": 4,
+        "desiredOutcome": 5,
+        "scope": 6,
+        "mainFlow": 8,
+        "edgeBehavior": 6,
+        "acceptanceCriteria": 10,
+        "acceptanceResults": 10
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。",
+      "reason": "财务审核员",
+      "verdict": "supported"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "财务审核员每月关账时需要按结算月份导出对账记录。当前只能逐条复制金额，容易漏行。希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "具体活动是财务审核员每月关账时导出对账记录。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 4,
+      "quote": "当前只能逐条复制金额，容易漏行。",
+      "reason": "当前只能逐条复制金额，容易漏行。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 5,
+      "quote": "希望一次下载指定月份的 CSV，核对全部记录。",
+      "reason": "直接陈述了用户可观察的期望结果。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 6,
+      "quote": "本期只覆盖 Web 管理后台、已结算订单，不含 App 与退款。审核员选月份后点击导出。没有记录时显示“该月无记录”且不生成文件。验收：存在 2 条已结算订单时 CSV 恰好有 2 行数据并包含订单号，退款记录不得出现在文件里。",
+      "reason": "明确指出了本期覆盖的范围，包括 Web 管理后台和已结算订单，排除了 App 和退款。",
+      "verdict": "supported"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 8,
+      "quote": "审核员选月份后点击导出。",
+      "reason": "直接描述了用户操作。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 6,
+      "quote": "本期只覆盖 Web 管理后台、已结算订单，不含 App 与退款。审核员选月份后点击导出。没有记录时显示“该月无记录”且不生成文件。验收：存在 2 条已结算订单时 CSV 恰好有 2 行数据并包含订单号，退款记录不得出现在文件里。",
+      "reason": "引文直接、完整地描述了在没有记录和存在记录时的异常行为。",
+      "verdict": "supported"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 10,
+      "quote": "验收：存在 2 条已结算订单时 CSV 恰好有 2 行数据并包含订单号，退款记录不得出现在文件里。",
+      "reason": "该验收标准明确指出了在特定条件下（存在2条已结算订单）的预期行为（CSV文件包含2行数据，包含订单号，不包含退款记录），这使得测试人员可以明确判断测试结果是否通过。",
+      "verdict": "supported"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": 10,
+      "quote": "验收：存在 2 条已结算订单时 CSV 恰好有 2 行数据并包含订单号，退款记录不得出现在文件里。",
+      "reason": "记录了验收标准，但未提供实际观测到的结果。",
+      "verdict": "expected"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": 6,
+      "quote": "验收：存在 2 条已结算订单时 CSV 恰好有 2 行数据并包含订单号，退款记录不得出现在文件里。",
+      "reason": "该证据明确描述了在特定条件下（存在 2 条已结算订单时），系统的行为（生成包含订单号的 CSV 文件且不包含退款记录）。这符合要求中提到的‘范围内有会影响交付的关键异常或边界’，因为这一行为定义了系统的边界条件，即在特定数据量的情况下，系统应如何正确响应。因此，该条件被确认为‘applies’。",
+      "verdict": "applies"
+    }
+  },
+  "F2:note": {
+    "classification": {
+      "kind": "feature",
+      "ref": 1
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 1,
+        "useCase": 2,
+        "problem": 3,
+        "desiredOutcome": 6,
+        "scope": 7,
+        "mainFlow": 1,
+        "edgeBehavior": 3,
+        "acceptanceCriteria": 7,
+        "acceptanceResults": 7
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 3,
+      "quote": "Cashiers review receipts on 360 px phones while serving customers.",
+      "reason": "cashiers",
+      "verdict": "supported"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "用户希望在窄屏设备上有一个紧凑的收据布局。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 3,
+      "quote": "Cashiers review receipts on 360 px phones while serving customers. The current table makes them scroll sideways to confirm totals. We want each payment total and currency visible without horizontal scrolling. Product has not set the scope or acceptance tests yet.",
+      "reason": "当前问题及其影响是关于收银员在360 px手机上查看收据时需要横向滚动确认总计，而我们希望在不进行横向滚动的情况下，每个支付总额和货币都能可见。此外，产品尚未设定范围或验收测试。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 6,
+      "quote": "We want each payment total and currency visible without horizontal scrolling.",
+      "reason": "直接陈述了期望结果",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 7,
+      "quote": "Product has not set the scope or acceptance tests yet.",
+      "reason": "未明确说明纳入或排除的范围",
+      "verdict": "insufficient"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "Please add a compact receipt layout for narrow screens.",
+      "reason": "直接指出了在窄屏上添加紧凑的收据布局的操作。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 3,
+      "quote": "The current table makes them scroll sideways to confirm totals. We want each payment total and currency visible without horizontal scrolling.",
+      "reason": "引文描述了当前的横向滚动行为以及期望的无横向滚动行为，直接回答了异常行为。",
+      "verdict": "supported"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 3,
+      "quote": "Cashiers review receipts on 360 px phones while serving customers. The current table makes them scroll sideways to confirm totals. We want each payment total and currency visible without horizontal scrolling. Product has not set the scope or acceptance tests yet.",
+      "reason": "提及了具体的前置条件和期望行为，但未明确验收标准",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": null,
+      "quote": "Product has not set the scope or acceptance tests yet.",
+      "reason": "原文未提及任何验收测试的实际结果或证据。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": 3,
+      "quote": "Cashiers review receipts on 360 px phones while serving customers. The current table makes them scroll sideways to confirm totals. We want each payment total and currency visible without horizontal scrolling.",
+      "reason": "The evidence provided describes a scenario where cashiers need to review receipts on narrow screens, and the current layout requires horizontal scrolling, which is a relevant exception or boundary condition. This supports the condition that there is a relevant exception or boundary scenario that needs to be addressed. Therefore, the condition 'relevantEdges'",
+      "verdict": "applies"
+    }
+  },
+  "F3:note": {
+    "classification": {
+      "kind": "feature",
+      "ref": 1
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 2,
+        "useCase": 2,
+        "problem": 2,
+        "desiredOutcome": 5,
+        "scope": 1,
+        "mainFlow": 1,
+        "edgeBehavior": 6,
+        "acceptanceCriteria": 6,
+        "acceptanceResults": 6
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。",
+      "reason": "仓库调度员是明确提到的角色，他们根据发货提醒进行工作。",
+      "verdict": "supported"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。",
+      "reason": "描述了仓库调度员的具体活动。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。现在项目编号只在后台，需要反复切换页面。希望在提醒邮件正文里直接看到对应项目编号。",
+      "reason": "引文直接、完整地回答了当前问题及其影响。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 5,
+      "quote": "希望在提醒邮件正文里直接看到对应项目编号。",
+      "reason": "直接引用了用户期望的结果。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。",
+      "reason": "引文没有明确提及本次纳入或排除的范围。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "仓库调度员每天根据发货提醒分拣包裹。",
+      "reason": "未直接描述具体的操作流程，仅提及了操作对象。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接描述异常行为或边界情况的句子。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 6,
+      "quote": "体验更好就算通过，具体成功或失败时的表现以及校验方法还没确定。暂时没有可执行的验收用例。",
+      "reason": "该条目明确指出没有具体的成功或失败时的表现以及校验方法，因此无法验证。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": 6,
+      "quote": "体验更好就算通过，具体成功或失败时的表现以及校验方法还没确定。暂时没有可执行的验收用例。",
+      "reason": "记录了验收用例尚未确定，没有实际执行的验收结果。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确提到任何关键异常或边界情况，也没有说明该变更没有关键异常或边界情况。因此，无法确定该条件是否满足。因此，证据不足以证明条件的满足、排除或未满足。因此，选择insufficient。",
+      "verdict": "insufficient"
+    }
+  },
+  "Q1:note": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 6,
+      "quote": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "reason": "明确指出了当前实例的版本和角色权限。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 6,
+      "quote": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "reason": "用户在询问 Maintainer 角色在自托管版 6.8.2 实例上的权限，具体是能否修改分组的归档保留时间。",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 6,
+      "quote": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "reason": "明确指出了当前实例的版本和角色",
+      "verdict": "supported"
+    },
+    "verify:question:answerSource": {
+      "ref": 6,
+      "quote": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "reason": "引文指明了当前实例的版本和类型，并确认了问题关注的是 Maintainer 在自托管实例上的权限。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 6,
+      "quote": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "reason": "明确指出了当前实例的版本和角色权限。",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 6,
+      "quote": "确认了我们运行的是自托管版 6.8.2。我问的是 Maintainer 在这个实例上的权限，不是 SaaS。",
+      "reason": "证据中的注释明确指出了当前实例的版本（自托管版 6.8.2），并且说明了问题的具体环境（Maintainer 在该实例上的权限）。这表明答案确实取决于版本和角色，因此条件 'answerDependsOnContext' 应被认定为 'applies'。",
+      "verdict": "applies"
+    }
+  },
+  "Q2:note": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 2,
+      "quote": "核对存储报表时，想确认 KiB 是 1000 还是 1024 字节。《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "用户明确询问 KiB 是 1000 还是 1024 字节。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 2,
+      "quote": "核对存储报表时，想确认 KiB 是 1000 还是 1024 字节。《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "确认存储报表中的 KiB 单位",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "引文明确指出了单位换算的定义，适用于所有版本、角色和客户端。",
+      "verdict": "supported"
+    },
+    "verify:question:answerSource": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "引文直接、完整地回答了 KiB 的定义。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 2,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "直接引用了单位换算的具体定义，明确指出 1 KiB 等于 1024 字节。",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 4,
+      "quote": "《容量单位约定》§2 对所有版本、角色和客户端使用同一个定义，明确 1 KiB = 1024 字节。",
+      "reason": "此证据明确指出容量单位约定对所有版本、角色和客户端都适用同一个定义，因此答案确实取决于版本、角色、客户端或部署条件。这符合 'answerDependsOnContext' 的条件。其他证据条目不足以证明这一点，因为它们要么不完整，要么与版本、角色、客户端或部署条件无关。因此，选择 ref 4 作为支持文本。",
+      "verdict": "applies"
+    }
+  },
+  "Q3:note": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 7,
+      "quote": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "reason": "明确回答了用户的问题，即在4.6.2版本的桌面查看器中可以直接打开v1文件。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 7,
+      "quote": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "reason": "用户计划使用桌面查看器4.6.2打开一个v1存档文件。",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 7,
+      "quote": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "reason": "明确指出了客户端版本为 4.6.2，并提供了官方兼容性指南的具体位置。",
+      "verdict": "supported"
+    },
+    "verify:question:answerSource": {
+      "ref": 7,
+      "quote": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "reason": "引文指出了官方的兼容性指南，并明确指出该指南的第3部分包含关于在4.x版本查看器中打开v1文件的表格。这直接回答了问题的依据。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 7,
+      "quote": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "reason": "This quote directly answers the question about whether a v1 archive can be opened directly in the current desktop viewer. It specifies the version of the viewer and references the official compatibility guide.",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 7,
+      "quote": "I have desktop Viewer 4.6.2. The official Archive Compatibility Guide, section 3, has a table specifically for opening v1 files in the 4.x Viewer.",
+      "reason": "The evidence explicitly states the version of the desktop Viewer and references a specific section in the compatibility guide that depends on the version. This meets the condition that the answer depends on the version.",
+      "verdict": "applies"
+    }
+  },
+  "S1:note": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "intendedOperation": 1,
+        "blocker": 7,
+        "impact": 5,
+        "affectedObject": 1,
+        "correlationId": 1,
+        "resourceAndRole": 4,
+        "diagnosticWindow": 6,
+        "attemptedActions": 6,
+        "resolutionEvidence": 7,
+        "workaroundRecord": 7,
+        "handoffRecord": 1
+      }
+    },
+    "verify:support:intendedOperation": {
+      "ref": 1,
+      "quote": "请帮我恢复月报项目的上传权限",
+      "reason": "用户明确表示需要恢复上传权限",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 7,
+      "quote": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "reason": "明确指出执行了退出并重新登录的操作后，仍然提示 403 错误，没有恢复上传权限。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 5,
+      "quote": "目前只有我受影响，其他同事能上传。",
+      "reason": "明确指出只有报告人自己受到影响，其他同事可以正常上传。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 2,
+      "quote": "我需要把共用月报上传到 finance/monthly，上传时提示无权限。",
+      "reason": "明确指出了受影响的项目名称为 finance/monthly。",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供可查询的请求 ID",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 4,
+      "quote": "项目 finance/monthly 中我的 Reporter 角色是昨天调整的。",
+      "reason": "明确指出了受影响的资源（项目 finance/monthly）及其角色（Reporter）。",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": 6,
+      "quote": "是否试过刷新授权和结果会决定先查会话还是角色，但我还没有确认尝试记录。",
+      "reason": "该句子提到尝试刷新授权，但没有具体说明时间窗或运行环境。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 7,
+      "quote": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "reason": "此记录明确表示尝试了退出并重新登录的操作，但问题仍未解决。这符合已尝试的操作与结果的要求。",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": 7,
+      "quote": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "reason": "引文描述了执行了退出并重新登录的操作，但仍然没有恢复权限，提示403错误。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 7,
+      "quote": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "reason": "用户尝试了退出并重新登录，但问题仍然存在。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": 7,
+      "quote": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "reason": "请求项目管理员重新授予 Reporter 角色，但问题仍未解决。",
+      "verdict": "supported"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": 7,
+      "quote": "刚执行了退出并重新登录，还请项目管理员重新授予 Reporter。两次操作之后仍然提示 403，没有恢复。",
+      "reason": "此证据表明用户尝试了刷新授权，但并未改变问题的状态，因此不符合'以前的尝试会改变当前排查路径'的条件。",
+      "verdict": "excluded"
+    }
+  },
+  "S2:note": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "intendedOperation": 2,
+        "blocker": 2,
+        "impact": 2,
+        "affectedObject": 2,
+        "correlationId": 8,
+        "diagnosticWindow": 2,
+        "attemptedActions": 2,
+        "resolutionEvidence": 2,
+        "workaroundRecord": 2,
+        "handoffRecord": 2
+      }
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "We need to export payroll today. The job is stuck at Queued in payroll-prod / monthly-export. Three payroll clerks are blocked. No correlation ID or diagnostic time window is available yet. Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "直接说明了用户需要完成的操作是导出工资单。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 8,
+      "quote": "For the stuck job, the queue returned correlation ID pay-6bb9. No one has retried or cancelled this job yet.",
+      "reason": "明确指出没有人为此挂起的任务进行重试或取消。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 2,
+      "quote": "The job is stuck at Queued in payroll-prod / monthly-export. Three payroll clerks are blocked.",
+      "reason": "明确指出了工作项被卡在排队状态，以及有三个工资单职员被阻塞。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 2,
+      "quote": "The job is stuck at Queued in payroll-prod / monthly-export.",
+      "reason": "明确指出了具体的队列名称和环境",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": 8,
+      "quote": "For the stuck job, the queue returned correlation ID pay-6bb9. No one has retried or cancelled this job yet.",
+      "reason": "引文直接、完整地回答了该字段，提供了具体的correlation ID值。",
+      "verdict": "supported"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "The job is stuck at Queued in payroll-prod / monthly-export.",
+      "reason": "提及了具体的队列名称 'payroll-prod / monthly-export'，但未明确指出角色。",
+      "verdict": "insufficient"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": 2,
+      "quote": "No correlation ID or diagnostic time window is available yet.",
+      "reason": "明确指出没有诊断时间窗口",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 8,
+      "quote": "For the stuck job, the queue returned correlation ID pay-6bb9. No one has retried or cancelled this job yet.",
+      "reason": "The note explicitly states that no one has retried or cancelled the job.",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": 8,
+      "quote": "For the stuck job, the queue returned correlation ID pay-6bb9. No one has retried or cancelled this job yet.",
+      "reason": "引文明确指出没有进行重试或取消操作，因此无法确认问题是否已解决。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 2,
+      "quote": "Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "此句表明支持团队认为是否有人重试将影响他们检查旧任务还是新任务，但并未提供具体的绕过方式。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": 8,
+      "quote": "For the stuck job, the queue returned correlation ID pay-6bb9. No one has retried or cancelled this job yet.",
+      "reason": "This quote indicates that the job has a correlation ID (pay-6bb9) and that no one has retried or cancelled the job yet. It provides information about the current state of the job and the next action (retried or cancelled).",
+      "verdict": "supported"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": 8,
+      "quote": "Support says knowing whether anyone retried will change whether they inspect an old job or a new one.",
+      "reason": "The evidence entry from note:410 (id:8) states that knowing whether anyone retried will change the path of investigation. This directly supports the condition that past attempts affect the diagnosis, as it indicates that the history of actions (or lack thereof) will influence the next steps in troubleshooting the issue. Therefore, this excerpt applies to the",
+      "verdict": "applies"
+    }
+  },
+  "S3:note": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。该操作只能由管理员首次审批，过去的尝试不影响排查或审批路径。这是权限开通申请。",
+      "reason": "用户需要查看特定的报告仪表板，但当前没有 Viewer 权限，需要管理员进行权限审批。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 2,
+      "quote": "当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出当前 Viewer 权限未授予，导致无法自查。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 2,
+      "quote": "当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出只有报告人一人无法自查。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出了受影响的资源是 qa-portal/report-dashboard。",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未在提供的证据中找到与可查询的请求 ID 相关的信息。",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "我在验收前需要查看 qa-portal/report-dashboard，当前 Viewer 权限还没授予，只有我一人无法自查。",
+      "reason": "明确指出了资源为 qa-portal/report-dashboard，角色为 Viewer。",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": 6,
+      "quote": "权限团队值班的林工已经接手，下一步会核对 qa-portal 的 Viewer 审批名单，关联支持工单 SUP-284。在接手时权限还没有开通。",
+      "reason": "未提及偶发问题的时间窗和相关运行环境",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 6,
+      "quote": "权限团队值班的林工已经接手，下一步会核对 qa-portal 的 Viewer 审批名单，关联支持工单 SUP-284。在接手时权限还没有开通。",
+      "reason": "此记录表明权限团队已经接手处理，但并未明确表示权限已开通或未开通。由于没有明确的行动和结果，仅表明下一步计划。因此，不符合要求。但根据现有信息，可以确认没有明确的完成的故障排除操作。因此，可以视为确认_none。",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": 6,
+      "quote": "权限团队值班的林工已经接手，下一步会核对 qa-portal 的 Viewer 审批名单，关联支持工单 SUP-284。在接手时权限还没有开通。",
+      "reason": "引文未提及权限开通后的恢复情况或验证结果。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 6,
+      "quote": "权限团队值班的林工已经接手，下一步会核对 qa-portal 的 Viewer 审批名单，关联支持工单 SUP-284。在接手时权限还没有开通。",
+      "reason": "该描述中提到权限团队已经接手处理，但权限尚未开通，这表明当前没有绕过方式，且适用范围仅限于当前权限未开通的情况。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": 6,
+      "quote": "权限团队值班的林工已经接手，下一步会核对 qa-portal 的 Viewer 审批名单，关联支持工单 SUP-284。",
+      "reason": "林工已经接手，下一步是核对审批名单，关联工单 SUP-284。",
+      "verdict": "supported"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中的描述和注释均未提及过去尝试对当前排查路径或审批路径的影响。第2条和第3条描述了权限未授予的情况，但未明确说明过去尝试是否影响当前路径。第4条和第5条强调了审批路径由管理员首次审批，但未提及过去尝试的影响。第6条和第7条和第8条仅提供了关于权限开通状态的信息，未涉及过去尝试对当前路径的影响。因此，无法证明或排除该条件。因此，证据不足以确认或否认条件。",
+      "verdict": "insufficient"
+    }
+  },
+  "HB1:issue": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 3,
+        "affectedContext": 5,
+        "reproductionSteps": 4,
+        "correlationId": 6,
+        "diagnosticWindow": 5,
+        "fixReference": 5,
+        "fixVerification": 5
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 1,
+      "quote": "Moving a gallery card changes which card is selected",
+      "reason": "描述中提到移动画廊卡片会改变选中的卡片。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "In the desktop gallery, dragging a selected card to a new slot sometimes highlights the first card instead.",
+      "reason": "实际异常描述了在拖动选定卡片到新位置时，有时会高亮显示第一个卡片。",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 3,
+      "quote": "The moved card should remain selected.",
+      "reason": "明确陈述了预期行为：移动的卡片应该保持被选中状态。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供具体版本、构建或运行环境信息",
+      "verdict": "insufficient"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 2,
+      "quote": "In the desktop gallery, dragging a selected card to a new slot sometimes highlights the first card instead.",
+      "reason": "此段落描述了具体的复现步骤，即在桌面画廊中，将选中的卡片拖动到新位置时，有时会高亮显示第一个卡片。",
+      "verdict": "supported"
+    },
+    "verify:bug:correlationId": {
+      "ref": 6,
+      "quote": "The design mock-up includes request ID req-demo-808, which is sample data for a different flow.",
+      "reason": "req-demo-808",
+      "verdict": "supported"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答诊断窗口的引文",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接关联的修复变更、发布或合并请求的引用。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供实际验证步骤或结果，仅描述了问题和未记录的构建信息。",
+      "verdict": "insufficient"
+    }
+  },
+  "HB2:issue": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。",
+      "reason": "描述了在 Android 4.8.2 上，盘点明细里的 PDF 预览偶尔失败。",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。",
+      "reason": "描述了在特定版本的 Android 上，PDF 预览偶尔出现的问题。",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。",
+      "reason": "预期行为是附件应该正常显示，但实际行为是偶尔加载失败并停留在“加载中”。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。",
+      "reason": "Android 4.8.2",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。我还没有找出稳定触发步骤。日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "reason": "虽然提到了一些信息，但没有提供具体的复现步骤。日志信息不足以构成可执行的复现步骤。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中未提供与异常相关的请求标识",
+      "verdict": "insufficient"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供具体的时间或时间窗，也没有明确的诊断线索。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答修复版本或MR的句子。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供对修复的验证结果或实际结果。只描述了问题的复现条件和日志信息，但没有提及修复后的验证步骤或结果。",
+      "verdict": "insufficient"
+    }
+  },
+  "HF1:issue": {
+    "classification": {
+      "kind": "feature",
+      "ref": 2
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 2,
+        "useCase": 2,
+        "problem": 2,
+        "desiredOutcome": 2,
+        "scope": 2,
+        "mainFlow": 2,
+        "edgeBehavior": 2,
+        "acceptanceCriteria": 2,
+        "acceptanceResults": 2
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "The text does not explicitly mention any specific user role. It is a general suggestion for improving the workflow.",
+      "verdict": "insufficient"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "用户希望在维护板上书签一个过滤组合，以便一键重新打开。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "问题描述了用户希望在维护板上保存过滤器组合以便一键重新打开。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "用户可以在维护看板上书签一个过滤组合，以便一键重新打开。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "The quote does not explicitly state the inclusion or exclusion of any specific feature, but it suggests the inclusion of a feature to bookmark a filter combination on the maintenance board.",
+      "verdict": "insufficient"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "该句子直接描述了用户希望的操作流程，即在维护板上书签一个过滤组合，以便一键重新打开。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "该描述中没有明确提到权限、失败、重试或兼容性等异常行为的具体情况。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "This quote provides a concrete setup (bookmarking a filter combination) and a measurable expected behavior (reopening it in one click). A tester can use this information to determine if the feature is implemented correctly.",
+      "verdict": "supported"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到具体的验收结果描述。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提到任何有关关键异常或边界的信息，因此无法证明或排除该条件。提供的描述仅涉及功能请求，未提及任何边界情况或异常。因此，证据不足。",
+      "verdict": "insufficient"
+    }
+  },
+  "HF2:issue": {
+    "classification": {
+      "kind": "feature",
+      "ref": 1
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 2,
+        "useCase": 2,
+        "problem": 2,
+        "desiredOutcome": 2,
+        "scope": 6,
+        "mainFlow": 7,
+        "edgeBehavior": 8,
+        "acceptanceCriteria": 5,
+        "acceptanceResults": 2
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。",
+      "reason": "文中提到客服督导每天交班时要把未接通的来电交给下一班，但没有明确指出客服督导的具体角色。文中主要描述了客服督导和值班员的角色。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。",
+      "reason": "具体活动：客服督导每天交班时要把未接通的来电交给下一班。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "当前问题及其影响是客服督导每天交班时要把未接通的来电交给下一班，但现在只能把号码发到群里，回访没有统一归属。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 2,
+      "quote": "希望值班员能在来电明细标记待回访，接班人能领取。",
+      "reason": "明确指出值班员可以在来电明细中标记待回访的来电，接班人可以领取。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 6,
+      "quote": "本期只包含网页端的内部客服，移动端和来电通知不在范围。",
+      "reason": "直接引用了描述中明确的范围。",
+      "verdict": "supported"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 7,
+      "quote": "值班员在来电明细点“待回访”，接班人在交班列表领取。",
+      "reason": "直接描述了主要操作流程。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 8,
+      "quote": "重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "该句子直接描述了在特定场景下的异常行为，即重复领取会发生，但冲突处理和验收条件尚未确定。",
+      "verdict": "supported"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "引文没有明确的前置条件和可测量的预期行为，仅描述了功能需求和范围。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "记录了需求和期望的行为，但未提及具体的验收结果。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": 4,
+      "quote": "本期只包含网页端的内部客服，移动端和来电通知不在范围。",
+      "reason": "证据中的描述明确指出了该问题仅涉及网页端的内部客服，而未提及任何关键异常或边界情况。因此，根据给定的条件，该问题不适用于关键异常或边界场景。因此，该条件被排除。",
+      "verdict": "excluded"
+    }
+  },
+  "HQ1:issue": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 2,
+      "quote": "我需要确认维护者能不能恢复本组已归档的排班。",
+      "reason": "明确询问了能否恢复已归档的排班",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 2,
+      "quote": "正在核对上月排班的归档规则。我需要确认维护者能不能恢复本组已归档的排班。",
+      "reason": "直接引用了用户的具体活动和情况",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 5,
+      "quote": "《排班权限手册》第 6 节有恢复权限表，规则按安装类型和版本区分。",
+      "reason": "规则按安装类型和版本区分，但具体版本和安装类型未知。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerSource": {
+      "ref": 5,
+      "quote": "《排班权限手册》第 6 节有恢复权限表，规则按安装类型和版本区分。",
+      "reason": "引文指出了与问题相关的文档，《排班权限手册》第 6 节。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 5,
+      "quote": "《排班权限手册》第 6 节有恢复权限表，规则按安装类型和版本区分。",
+      "reason": "引文直接、完整地回答了恢复权限的依据，但未直接回答能否恢复的具体答案。",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 5,
+      "quote": "《排班权限手册》第 6 节有恢复权限表，规则按安装类型和版本区分。",
+      "reason": "证据中的这句话明确指出恢复权限依赖于安装类型和版本，符合答案取决于版本的条件。因此，该条件应被认定为'applies'。",
+      "verdict": "applies"
+    }
+  },
+  "HQ2:issue": {
+    "classification": {
+      "kind": "question",
+      "ref": 3
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 3,
+      "quote": "In the date column, does D+1 mean 24 elapsed hours or the next calendar date?",
+      "reason": "明确询问D+1的含义",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 3,
+      "quote": "In the date column, does D+1 mean 24 elapsed hours or the next calendar date?",
+      "reason": "The quote directly addresses the use case by asking about the meaning of D+1 in the date column, which is the concrete activity the user is doing in the situation of preparing a turnaround report from a logbook export.",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提到具体的版本、角色、客户端或部署条件。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerSource": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供具体的文档、已确认规则或实际核查依据来回答问题。",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerRecord": {
+      "ref": 3,
+      "quote": "In the date column, does D+1 mean 24 elapsed hours or the next calendar date?",
+      "reason": "The quote directly asks about the meaning of D+1 in the date column, but does not provide an answer.",
+      "verdict": "insufficient"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 5,
+      "quote": "This is a reporting convention and the definition is the same on every client, edition and service version, but I have not found the published definition.",
+      "reason": "The evidence explicitly states that the definition of D+1 is consistent across all clients, editions, and service versions. Therefore, the condition 'answerDependsOnContext' is excluded because the answer does not depend on the version, role, client, or deployment conditions.",
+      "verdict": "excluded"
+    }
+  },
+  "HS1:issue": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "I need to publish the staffing rota for Branch-A Scheduling with the Clinic Admin role.",
+      "reason": "用户需要使用Clinic Admin角色发布Branch-A Scheduling的排班表。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 3,
+      "quote": "The Publish button returns 409 and the rota stays a draft.",
+      "reason": "Publish button returns 409 error, preventing the intended operation of publishing the staffing rota.",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 3,
+      "quote": "The Publish button returns 409 and the rota stays a draft.",
+      "reason": "描述了发布按钮返回409错误，排班表保持草稿状态，这影响了发布功能。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": null,
+      "quote": null,
+      "reason": "未直接提及具体的受影响资源、服务或项目。",
+      "verdict": "insufficient"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答correlationId的原句。",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "I need to publish the staffing rota for Branch-A Scheduling with the Clinic Admin role.",
+      "reason": "引文明确指出了受影响的资源（Branch-A Scheduling）及其角色（Clinic Admin）",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "待分析的数据中没有直接提及偶发问题的时间窗和相关运行环境的信息。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 3,
+      "quote": "The Publish button returns 409 and the rota stays a draft.",
+      "reason": "The evidence states that the Publish button returns a 409 error and the rota remains a draft, indicating a troubleshooting action (publishing the rota) and its observed result (failure). However, it does not explicitly state that this action was retried.",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接验证恢复成功的证据",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供具体的绕过方式、适用范围及遗留事项。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确提到接手方、下一步行动及其跟踪参考。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": 5,
+      "quote": "I have not found an attempt log.",
+      "reason": "The evidence does not provide any information about past attempts, thus it is insufficient to determine whether past attempts affect the diagnosis.",
+      "verdict": "insufficient"
+    }
+  },
+  "HS2:issue": {
+    "classification": {
+      "kind": "support",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "今晚交班前要取最后一批盘点 XLSX。共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。",
+      "reason": "用户需要在交班前获取最后一批盘点的 XLSX 文件，但共享下载页生成后一直卡在“准备中”。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 2,
+      "quote": "共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。",
+      "reason": "共享下载页点生成后一直卡在“准备中”，这表明系统在处理导出任务时遇到了问题，导致无法正常完成操作。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 2,
+      "quote": "共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。",
+      "reason": "明确指出只有华东盘点组受影响。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中未明确提及具体的资源、项目、服务或环境。",
+      "verdict": "insufficient"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "在提供的证据中，没有直接提到请求ID或可查询的请求ID。相关描述集中在问题的现象和排查过程，但未提及具体的请求编号。",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中未明确提及与权限问题相关的具体资源及角色。",
+      "verdict": "insufficient"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供偶发问题的时间窗和相关运行环境的具体信息",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 2,
+      "quote": "共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。",
+      "reason": "此条证据描述了现象，但未提及任何已尝试的操作或结果。因此，无法确认是否有任何具体的故障排除步骤被采取。因此，该条证据不足以证明已尝试的操作及其结果。同样，其他描述也未提及任何已尝试的操作或结果。因此，确认没有明确的故障排除记录。",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提供恢复后的实际验证或确认信息。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中未提供绕过方式、适用范围及遗留事项的相关信息。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有明确指出接手方、下一步行动及其跟踪参考。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提到任何关于过去尝试如何影响当前排查路径的信息。工单说明指出尝试刷新页面不会影响下一步排查，但这并不意味着过去尝试没有影响。因此，无法确定该条件是否满足。因此，证据不足以证明条件的满足或不满足。因此，选择insufficient。",
+      "verdict": "insufficient"
+    }
+  },
+  "HB1:note": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 3,
+        "affectedContext": 5,
+        "reproductionSteps": 4,
+        "correlationId": 6,
+        "diagnosticWindow": 7,
+        "fixReference": 11,
+        "fixVerification": 10
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 7,
+      "quote": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "reason": "移动画廊卡片的操作",
+      "verdict": "supported"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 7,
+      "quote": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "reason": "Card D loses its selection and card A becomes highlighted.",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 7,
+      "quote": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "reason": "Card D loses its selection and card A becomes highlighted",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 7,
+      "quote": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "reason": "明确指出了受影响的环境和版本，具体为桌面应用3.14.6在Ubuntu 24.04上。",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 7,
+      "quote": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "reason": "引文详细描述了复现步骤，并明确指出在两次测试中都观察到了相同的结果。",
+      "verdict": "supported"
+    },
+    "verify:bug:correlationId": {
+      "ref": 6,
+      "quote": "The design mock-up includes request ID req-demo-808, which is sample data for a different flow.",
+      "reason": "req-demo-808",
+      "verdict": "supported"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接涉及诊断窗口或时间窗的证据",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixReference": {
+      "ref": 11,
+      "quote": "No fix has been tested.",
+      "reason": "没有提及任何修复变更、发布或合并请求的链接。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": 7,
+      "quote": "On desktop app 3.14.6 on Ubuntu 24.04, select card D in the gallery, drag it above card B, and release the mouse. Card D loses its selection and card A becomes highlighted. I repeated this on two boards. No fix has been tested.",
+      "reason": "验证步骤和结果描述，但未提及修复验证",
+      "verdict": "insufficient"
+    }
+  },
+  "HB2:note": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:bug": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "affectedSurface": 1,
+        "actualBehavior": 2,
+        "expectedBehavior": 1,
+        "affectedContext": 2,
+        "reproductionSteps": 2,
+        "correlationId": 6,
+        "diagnosticWindow": 7,
+        "fixReference": 10,
+        "fixVerification": 2
+      }
+    },
+    "verify:bug:affectedSurface": {
+      "ref": 7,
+      "quote": "12 月 5 日 10:19 至 10:22（北京时间 UTC+08:00），同一批附件又发生预览失败。媒体服务日志记录了 thumbnail job canceled，对应三个盘点附件。值班同事明天打算验证降级方案，目前尚未修复。",
+      "reason": "描述了具体的时间段和失败的附件类型，但未明确指出是 PDF 预览失败。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:actualBehavior": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。我还没有找出稳定触发步骤。日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "reason": "描述了实际行为，提到预览偶尔停在“加载中”，并提到日志信息。",
+      "verdict": "supported"
+    },
+    "verify:bug:expectedBehavior": {
+      "ref": 7,
+      "quote": "12 月 5 日 10:19 至 10:22（北京时间 UTC+08:00），同一批附件又发生预览失败。媒体服务日志记录了 thumbnail job canceled，对应三个盘点附件。值班同事明天打算验证降级方案，目前尚未修复。",
+      "reason": "预期行为是附件应该正常显示，但实际行为是 PDF 预览偶尔停在“加载中”，日志记录了 thumbnail job canceled。",
+      "verdict": "supported"
+    },
+    "verify:bug:affectedContext": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。我还没有找出稳定触发步骤。日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "reason": "Android 4.8.2 版本",
+      "verdict": "supported"
+    },
+    "verify:bug:reproductionSteps": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。我还没有找出稳定触发步骤。日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "reason": "描述中提到预览偶尔停在“加载中”，但没有提供具体的复现步骤。日志提到 preview generation canceled，但没有提供具体的触发条件或操作步骤。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:correlationId": {
+      "ref": 2,
+      "quote": "日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "reason": "未提供具体的请求标识",
+      "verdict": "insufficient"
+    },
+    "verify:bug:diagnosticWindow": {
+      "ref": 7,
+      "quote": "12 月 5 日 10:19 至 10:22（北京时间 UTC+08:00），同一批附件又发生预览失败。",
+      "reason": "直接提供了具体的时间窗，并指明了时区。",
+      "verdict": "supported"
+    },
+    "verify:bug:fixReference": {
+      "ref": 7,
+      "quote": "12 月 5 日 10:19 至 10:22（北京时间 UTC+08:00），同一批附件又发生预览失败。媒体服务日志记录了 thumbnail job canceled，对应三个盘点附件。值班同事明天打算验证降级方案，目前尚未修复。",
+      "reason": "该条目提到了媒体服务日志记录了 thumbnail job canceled，但没有提供具体的修复版本或 MR 的信息。",
+      "verdict": "insufficient"
+    },
+    "verify:bug:fixVerification": {
+      "ref": 2,
+      "quote": "Android 4.8.2 上，盘点明细里的 PDF 预览偶尔一直停在“加载中”。附件应该正常显示。我还没有找出稳定触发步骤。日志提到 preview generation canceled，只写了 10:20，我不清楚采集机时区，也没有关联的请求标识。",
+      "reason": "该描述中提到日志提到 preview generation canceled，但没有提供具体的验证结果或实际的验证步骤。",
+      "verdict": "insufficient"
+    }
+  },
+  "HF1:note": {
+    "classification": {
+      "kind": "question",
+      "ref": 2
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 1,
+        "useCase": 2,
+        "problem": 4,
+        "desiredOutcome": 2,
+        "scope": 6,
+        "mainFlow": 2,
+        "edgeBehavior": 6,
+        "acceptanceCriteria": 6,
+        "acceptanceResults": 6
+      }
+    },
+    "verify:feature:actor": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中未明确指出受影响的用户角色。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "提及了用户希望在维护板上保存过滤器组合以便一键重新打开，但未详细说明具体活动或情况。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:problem": {
+      "ref": 4,
+      "quote": "The current filters reset every time the coordinators leave the board; rebuilding the view takes a few minutes per route.",
+      "reason": "当前过滤器在协调员离开看板时会重置；重建视图需要每条路线几分钟。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "用户可以在维护板上书签一个过滤器组合，以便一键重新打开。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "该问题询问了能否在维护板上保存和重用过滤器组合，但未明确说明纳入或排除的具体范围。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 2,
+      "quote": "Could we bookmark a filter combination on the maintenance board so it can be reopened in one click?",
+      "reason": "用户询问是否可以在维护板上书签一个过滤器组合，以便一键重新打开。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": null,
+      "quote": null,
+      "reason": "未提供具体的权限、失败、重试或兼容性等异常行为的描述。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": null,
+      "quote": null,
+      "reason": "引文中没有明确的验收标准或前置条件，无法直接验证。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": 3,
+      "quote": "During the Monday route check, dispatch coordinators set three region filters and a date range on the weekly board.",
+      "reason": "记录了在周一路线检查中，调度协调员设置了三个区域过滤器和一个日期范围。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": null,
+      "quote": null,
+      "reason": "The evidence provided does not explicitly mention any relevant exceptions or boundaries that would impact the delivery. The notes describe the current workflow and the desire to save filter combinations, but do not indicate any critical issues or boundaries that need to be addressed.",
+      "verdict": "excluded"
+    }
+  },
+  "HF2:note": {
+    "classification": {
+      "kind": "feature",
+      "ref": 5
+    },
+    "advice:feature": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "actor": 2,
+        "useCase": 2,
+        "problem": 2,
+        "desiredOutcome": 2,
+        "scope": 6,
+        "mainFlow": 7,
+        "edgeBehavior": 8,
+        "acceptanceCriteria": 9,
+        "acceptanceResults": 11
+      }
+    },
+    "verify:feature:actor": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "文中提到了客服督导和值班员，但没有明确指出哪个是需要该功能的角色。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:useCase": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "具体的使用场景是客服督导每天交班时要把未接通的来电交给下一班。",
+      "verdict": "supported"
+    },
+    "verify:feature:problem": {
+      "ref": 2,
+      "quote": "客服督导每天交班时要把未接通的来电交给下一班。现在只能把号码发到群里，回访没有统一归属。希望值班员能在来电明细标记待回访，接班人能领取。本期只包含网页端的内部客服，移动端和来电通知不在范围。值班员在来电明细点“待回访”，接班人在交班列表领取。重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "当前问题及其影响描述了未接通来电的现状和期望改进。",
+      "verdict": "supported"
+    },
+    "verify:feature:desiredOutcome": {
+      "ref": 9,
+      "quote": "管理员确认：第一人领取后交班列表显示其姓名，第二人看到“已领取”，且不能覆盖领取人。验收：同一条未接来电被两名值班员同时领取，列表只出现一个领取人，另一人看到“已领取”。这是计划验收项，功能还没上线，尚未执行测试。",
+      "reason": "描述了具体的验收条件，包括领取后的显示和冲突处理。",
+      "verdict": "supported"
+    },
+    "verify:feature:scope": {
+      "ref": 6,
+      "quote": "本期只包含网页端的内部客服，移动端和来电通知不在范围。",
+      "reason": "直接引用了明确的范围说明。",
+      "verdict": "supported"
+    },
+    "verify:feature:mainFlow": {
+      "ref": 7,
+      "quote": "值班员在来电明细点“待回访”，接班人在交班列表领取。",
+      "reason": "直接引用了用户操作的具体步骤。",
+      "verdict": "supported"
+    },
+    "verify:feature:edgeBehavior": {
+      "ref": 8,
+      "quote": "重复领取会发生，冲突处理和验收条件还没确定。",
+      "reason": "该句描述了重复领取的情况，但未详细说明具体的异常行为，如失败、重试等。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:acceptanceCriteria": {
+      "ref": 9,
+      "quote": "管理员确认：第一人领取后交班列表显示其姓名，第二人看到“已领取”，且不能覆盖领取人。验收：同一条未接来电被两名值班员同时领取，列表只出现一个领取人，另一人看到“已领取”。",
+      "reason": "直接描述了验收标准，包括前置条件和预期行为。",
+      "verdict": "supported"
+    },
+    "verify:feature:acceptanceResults": {
+      "ref": 9,
+      "quote": "管理员确认：第一人领取后交班列表显示其姓名，第二人看到“已领取”，且不能覆盖领取人。验收：同一条未接来电被两名值班员同时领取，列表只出现一个领取人，另一人看到“已领取”。这是计划验收项，功能还没上线，尚未执行测试。",
+      "reason": "记录了验收标准，但功能尚未上线，未执行测试。",
+      "verdict": "insufficient"
+    },
+    "verify:feature:relevantEdges": {
+      "ref": 9,
+      "quote": "管理员确认：第一人领取后交班列表显示其姓名，第二人看到“已领取”，且不能覆盖领取人。验收：同一条未接来电被两名值班员同时领取，列表只出现一个领取人，另一人看到“已领取”。这是计划验收项，功能还没上线，尚未执行测试。",
+      "reason": "该证据提到了冲突处理的验收条件，即当两名值班员同时领取同一条未接来电时，列表只会出现一个领取人，另一人看到“已领取”。这表明存在一个关键的边界情况，即冲突处理机制。因此，该证据支持了条件的“applies”状态。",
+      "verdict": "applies"
+    }
+  },
+  "HQ1:note": {
+    "classification": {
+      "kind": "support",
+      "ref": 5
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 7,
+      "quote": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "reason": "明确回答了维护者不能恢复已归档的排班",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 7,
+      "quote": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "reason": "维护者不能恢复已归档的排班",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 7,
+      "quote": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "reason": "自托管, 3.8.1 版本, 自托管实例",
+      "verdict": "supported"
+    },
+    "verify:question:answerSource": {
+      "ref": 7,
+      "quote": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "reason": "《排班权限手册》第 6 节明确指出在自托管 3.8.1 实例中，维护者不能恢复已归档的排班。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 7,
+      "quote": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "reason": "直接回答了维护者能否恢复已归档的排班，以及适用条件和依据。",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 7,
+      "quote": "核对到这是自托管的 3.8.1 实例。根据《排班权限手册》第 6 节，在自托管 3.8.1 中，恢复按钮只有拥有者可用，维护者只能查看已归档排班，不能执行恢复。这个结论适用于本组排班。",
+      "reason": "此证据明确指出了恢复权限依赖于具体的版本（自托管 3.8.1），符合答案确实取决于版本的条件。因此，该条件应被认定为'applies'。其他证据虽然提到需要版本信息，但最终提供了具体的版本信息及其对应的权限规则，进一步确认了答案的依赖性。因此，其他证据也支持这一结论。",
+      "verdict": "applies"
+    }
+  },
+  "HQ2:note": {
+    "classification": {
+      "kind": "question",
+      "ref": 1
+    },
+    "advice:question": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {}
+    },
+    "verify:question:question": {
+      "ref": 6,
+      "quote": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client. For this report it means the following date, even when only 23 hours have elapsed.",
+      "reason": "明确指出D+1的含义是下一个本地日历日期，即使只过去了23小时。",
+      "verdict": "supported"
+    },
+    "verify:question:useCase": {
+      "ref": 6,
+      "quote": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client. For this report it means the following date, even when only 23 hours have elapsed. The iOS device was just where I noticed the column.",
+      "reason": "D+1 means the next local calendar date, even when only 23 hours have elapsed.",
+      "verdict": "supported"
+    },
+    "verify:question:answerConditions": {
+      "ref": 6,
+      "quote": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client. For this report it means the following date, even when only 23 hours have elapsed.",
+      "reason": "明确指出D+1的定义是下一个本地日历日期，与版本、客户端无关，且在报告中始终表示为后续日期，即使只过去了23小时。",
+      "verdict": "supported"
+    },
+    "verify:question:answerSource": {
+      "ref": 6,
+      "quote": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client. For this report it means the following date, even when only 23 hours have elapsed.",
+      "reason": "官方日志本词典定义了D+1为每个版本和客户端的下一个本地日历日期。对于此报告，即使只经过23个小时，它也意味着下一个日期。",
+      "verdict": "supported"
+    },
+    "verify:question:answerRecord": {
+      "ref": 6,
+      "quote": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client. For this report it means the following date, even when only 23 hours have elapsed.",
+      "reason": "明确指出D+1的定义是下一个本地日历日期，即使只过去了23小时。",
+      "verdict": "supported"
+    },
+    "verify:question:answerDependsOnContext": {
+      "ref": 6,
+      "quote": "The official Logbook Glossary, section 2, defines D+1 as the next local calendar date for every edition and client.",
+      "reason": "The evidence clearly states that D+1 is defined as the next local calendar date for every edition and client, which means the answer does not depend on the version, role, client, or deployment conditions. Therefore, the condition 'answerDependsOnContext' is excluded.",
+      "verdict": "excluded"
+    }
+  },
+  "HS1:note": {
+    "classification": {
+      "kind": "bug",
+      "ref": 1
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "intendedOperation": 2,
+        "blocker": 1,
+        "impact": 3,
+        "affectedObject": 4,
+        "correlationId": 5,
+        "resourceAndRole": 2,
+        "diagnosticWindow": 6,
+        "attemptedActions": 7,
+        "resolutionEvidence": 8,
+        "workaroundRecord": 9,
+        "handoffRecord": 10
+      }
+    },
+    "verify:support:intendedOperation": {
+      "ref": 2,
+      "quote": "I need to publish the staffing rota for Branch-A Scheduling with the Clinic Admin role.",
+      "reason": "引文直接、完整地回答了用户要完成的操作。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 1,
+      "quote": "Publishing the staffing rota returns a conflict",
+      "reason": "明确指出发布排班表时返回冲突错误",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 3,
+      "quote": "The Publish button returns 409 and the rota stays a draft.",
+      "reason": "明确指出发布按钮返回409错误，排班表保持草稿状态。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 4,
+      "quote": "The two shift coordinators cannot see the final assignments.",
+      "reason": "描述中提到两个轮班协调员无法看到最终的排班安排，这表明受影响的资源或项目是与排班相关的。",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": null,
+      "quote": null,
+      "reason": "未直接提及请求 ID，但描述了相关问题。",
+      "verdict": "insufficient"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 2,
+      "quote": "I need to publish the staffing rota for Branch-A Scheduling with the Clinic Admin role.",
+      "reason": "直接指出了需要发布的资源（staffing rota）及其角色（Clinic Admin role）。",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": null,
+      "quote": null,
+      "reason": "未找到直接回答偶发问题的时间窗和相关运行环境的引文。",
+      "verdict": "insufficient"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 7,
+      "quote": "I opened a fresh browser session and retried Publish; it still returned 409.",
+      "reason": "This quote indicates a completed action (retried publishing) and its observed result (still returned 409), which confirms that no troubleshooting has been definitively resolved.",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": 7,
+      "quote": "I opened a fresh browser session and retried Publish; it still returned 409. Zara from Scheduling Support took ownership in ticket OPS-781 and will inspect the revision log tomorrow. The rota is still a draft.",
+      "reason": "引文提到重新尝试发布仍然失败，并且罗塔仍然是草稿状态，这表明问题没有得到解决。",
+      "verdict": "insufficient"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 7,
+      "quote": "I opened a fresh browser session and retried Publish; it still returned 409. Zara from Scheduling Support took ownership in ticket OPS-781 and will inspect the revision log tomorrow. The rota is still a draft.",
+      "reason": "该段落提到尝试重新发布排班表仍然失败，并且指派仍然处于草稿状态。但是没有提供具体的绕过方式或适用范围。",
+      "verdict": "insufficient"
+    },
+    "verify:support:handoffRecord": {
+      "ref": 7,
+      "quote": "Zara from Scheduling Support took ownership in ticket OPS-781 and will inspect the revision log tomorrow. The rota is still a draft.",
+      "reason": "Zara from Scheduling Support took ownership of the issue and will inspect the revision log, indicating the next action and the current state of the rota.",
+      "verdict": "supported"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": 7,
+      "quote": "Whether anyone already retried changes whether support investigates a stale lock or a newer revision.",
+      "reason": "The evidence states that the outcome of past attempts (whether a retry was made) affects the direction of the investigation. This directly aligns with the condition that 'previous attempts would change the current path of diagnosis or approval.' Since the evidence explicitly mentions that the outcome of past attempts influences the investigation path, it ful",
+      "verdict": "applies"
+    }
+  },
+  "HS2:note": {
+    "classification": {
+      "kind": "support",
+      "ref": 8
+    },
+    "advice:support": {
+      "area": null,
+      "duplicates": [],
+      "proposedRefs": {
+        "intendedOperation": 1,
+        "blocker": 2,
+        "impact": 2,
+        "affectedObject": 2,
+        "correlationId": 7,
+        "diagnosticWindow": 2,
+        "attemptedActions": 2,
+        "resolutionEvidence": 7,
+        "workaroundRecord": 2,
+        "handoffRecord": 2
+      }
+    },
+    "verify:support:intendedOperation": {
+      "ref": 1,
+      "quote": "华东交班前需要取到盘点 XLSX",
+      "reason": "用户需要在交班前获取最后一批盘点 XLSX 文件。",
+      "verdict": "supported"
+    },
+    "verify:support:blocker": {
+      "ref": 2,
+      "quote": "共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。",
+      "reason": "描述了共享下载页生成后卡在“准备中”的状态，这是阻止华东盘点组进行下一步操作的明确阻塞点。",
+      "verdict": "supported"
+    },
+    "verify:support:impact": {
+      "ref": 2,
+      "quote": "共享下载页点生成后一直卡在“准备中”，只有华东盘点组受影响。",
+      "reason": "明确指出只有华东盘点组受到影响。",
+      "verdict": "supported"
+    },
+    "verify:support:affectedObject": {
+      "ref": 7,
+      "quote": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "east-count-export 共享空间",
+      "verdict": "supported"
+    },
+    "verify:support:correlationId": {
+      "ref": 7,
+      "quote": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "export-east-6d7a",
+      "verdict": "supported"
+    },
+    "verify:support:resourceAndRole": {
+      "ref": 7,
+      "quote": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "east-count-export 共享空间, export-east-6d7a",
+      "verdict": "supported"
+    },
+    "verify:support:diagnosticWindow": {
+      "ref": 7,
+      "quote": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "east-count-export, export-east-6d7a",
+      "verdict": "supported"
+    },
+    "verify:support:attemptedActions": {
+      "ref": 7,
+      "quote": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "明确记录了补发导出后文件生成并可正常打开的情况。这是一个完成的行动及其结果。",
+      "verdict": "confirmed_none"
+    },
+    "verify:support:resolutionEvidence": {
+      "ref": 7,
+      "quote": "值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "该引文直接描述了恢复后的实际验证过程，文件已经生成并包含所有必要的数据，且交班同事也能打开文件。",
+      "verdict": "supported"
+    },
+    "verify:support:workaroundRecord": {
+      "ref": 7,
+      "quote": "值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "该引文描述了一个实际可行的替代方案，即值班同事重新导出了文件，用户能够下载并打开该文件，包含所需的 48 个货位。",
+      "verdict": "supported"
+    },
+    "verify:support:handoffRecord": {
+      "ref": 7,
+      "quote": "任务在 east-count-export 共享空间中，关联请求号为 export-east-6d7a。值班同事补发导出后，我重新下载，文件已经生成并包含本批 48 个货位，交班同事也能打开同一个文件。",
+      "reason": "该引文直接指明了接手方（值班同事）、下一步（重新下载文件）及关联记录（请求号 export-east-6d7a）。",
+      "verdict": "supported"
+    },
+    "verify:support:attemptsAffectDiagnosis": {
+      "ref": null,
+      "quote": null,
+      "reason": "证据中没有提到任何关于过去尝试如何影响当前排查路径的信息。工单说明指出尝试刷新页面不影响下一步排查，但这是在特定情况下给出的结论，而不是说所有尝试都会改变排查路径。因此，无法确认或排除该条件。",
+      "verdict": "insufficient"
+    }
+  }
+}

@@ -20,6 +20,13 @@ import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
 
 export * from './bots-lifecycle-params'
 
+export const BotGitLabTriagePreview = lazyZodSchema(() =>
+  z.strictObject({
+    hookId: z.string().regex(/^[a-zA-Z0-9_-]{22}$/),
+    issueIid: z.number().int().positive()
+  })
+)
+
 /** The bot's Activity rows, as its host builds them. */
 export const BotActivityRead = lazyZodSchema(() =>
   z.object({ botId: requiredString('Missing bot id') })

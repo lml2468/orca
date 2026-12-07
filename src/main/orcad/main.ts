@@ -56,6 +56,10 @@ if (process.argv.includes('--orcad-smoke-load-check')) {
     .then(({ smokeLoadOrcadStructuredProviders }) => smokeLoadOrcadStructuredProviders())
     .then(() => process.exit(0))
     .catch(failStartup)
+} else if (process.argv[2] === 'gitlab-triage') {
+  void import('./serve-startup/orcad-gitlab-triage-command')
+    .then(({ runOrcadGitLabTriageCommand }) => runOrcadGitLabTriageCommand(process.argv.slice(3)))
+    .catch(failStartup)
 } else if (process.argv[2] === WINDOWS_BREAKAWAY_LAUNCH_FLAG) {
   runWindowsBreakawayLaunchIfRequested(ORCAD_WINDOWS_BREAKAWAY_CONTRACT, process.argv)
 } else if (

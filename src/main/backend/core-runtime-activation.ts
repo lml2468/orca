@@ -39,6 +39,7 @@ import {
   publishOrcadRuntimeGraph,
   registerOrcadRuntimeShutdownSteps,
   repairOrcadDuplicatePtyPanes,
+  startOrcadGitLabTriage,
   startOrcadHostSearchAndModels,
   startOrcadManagedRuntimeReleases
 } from '../orcad/host-runtime/orcad-runtime-attachments'
@@ -300,6 +301,7 @@ export async function activateBackendRuntime(
     })
   )
   rpc.openCommittedAdmission()
+  await startOrcadGitLabTriage(runtime, runtimeUserDataPath, registerCleanup)
   await agentHookServer.openHeldIngress()
   worktreeRemovalLifetime.resume(() => runtime.finishInterruptedWorktreeRemovals())
   void import('../workspaces/removal/worktree-trash')

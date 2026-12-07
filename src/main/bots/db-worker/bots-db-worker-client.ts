@@ -14,6 +14,11 @@ import { BOT_ITEM_ERROR_CODES, type BotItemErrorCode } from '../../../shared/bot
 import { BotItemError } from '../bot-item-error'
 import { BOT_ITEMS_OPS, type BotItemsCallWrap, type BotItemsRemote } from '../bot-items-ops'
 import { BOT_WORK_OPS, type BotWorkRemote } from '../bot-work-ops'
+import { GITLAB_TRIAGE_OPS, type GitLabTriageInbox } from '../../gitlab/triage/gitlab-triage-inbox'
+import {
+  GITLAB_TRIAGE_BOT_OPS,
+  type GitLabTriageBotRemote
+} from '../gitlab-triage/gitlab-triage-bot-store-ops'
 import { OCTO_INBOX_OPS, type OctoInbox } from '../../octo-im/octo-inbox-ops'
 import type {
   BotsDbStoreName,
@@ -50,10 +55,12 @@ export class BotsDbWorkerClient {
 
   constructor(
     factory: WorkerThreadFactory = spawnBotsDbWorker,
-    private readonly timeoutMs = OPERATION_TIMEOUT_MS
+    private readonly timeoutMs = OPERATION_TIMEOUT_MS,
+    keepWorkerAlive = false
   ) {
     this.queue = new WorkerThreadRequestQueue({
       factory,
+      keepWorkerAlive,
       idleTeardownMs: IDLE_TEARDOWN_MS,
       maxConsecutiveDeaths: 2,
       queueCap: {
@@ -69,6 +76,10 @@ export class BotsDbWorkerClient {
       describeCrashLoop: (lastError) => `the bots DB worker crashed repeatedly: ${lastError}`,
       onUnavailable: (error) => console.warn('[bots] bots DB worker unavailable:', error)
     })
+  }
+
+  static forCommand(): BotsDbWorkerClient {
+    return new BotsDbWorkerClient(spawnBotsDbWorker, OPERATION_TIMEOUT_MS, true)
   }
 
   /** One store call in the worker; a store's refusal comes back as the same error. */
@@ -120,6 +131,28 @@ export class BotsDbWorkerClient {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its arguments to the worker's matching store method and receives its unchanged return value.
     return remote as unknown as OctoInbox
+  }
+
+  gitLabTriageBot(path: string): GitLabTriageBotRemote {
+    const remote = Object.fromEntries(
+      GITLAB_TRIAGE_BOT_OPS.map((op) => [
+        op,
+        (...args: unknown[]) => this.call('gitlab-triage-bot', path, op, args)
+      ])
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: operations forward their typed arguments to the matching store method and return its result.
+    return remote as GitLabTriageBotRemote
+  }
+
+  gitLabTriage(path: string): GitLabTriageInbox {
+    const remote = Object.fromEntries(
+      GITLAB_TRIAGE_OPS.map((op) => [
+        op,
+        (...args: unknown[]) => this.call('gitlab-triage', path, op, args)
+      ])
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each method calls its matching store operation and receives its return value unchanged.
+    return remote as GitLabTriageInbox
   }
 
   dispose(): void {
