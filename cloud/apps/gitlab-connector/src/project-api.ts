@@ -56,18 +56,17 @@ export function serveGitLabProjectReads(store: GitLabProjectFeed, key: Buffer) {
       { ...project, token: openOrcadSecret(key, Buffer.from(project.sealedProjectToken, 'base64')) },
       noteId ? { kind: 'note', issueIid, noteId } : { kind: 'issue', issueIid, action: 'update' },
       AbortSignal.timeout(35_000)
-    ).catch((error: unknown) => {
-      if (noteId && error instanceof GitLabTriageReadError && error.status === 404) {
-        return { skipped: 'note_not_found' }
-      }
-      throw error
-    })
+    )
     if (store.authorize(streamId, token[1])?.sealedProjectToken !== project.sealedProjectToken) {
       return reply(response, 401)
     }
     reply(response, 200, { ...identity, evidence })
   }
   return (request: IncomingMessage, response: ServerResponse): void => {
-    void read(request, response).catch(() => reply(response, 503))
+    void read(request, response).catch((error: unknown) => {
+      const forbidden =
+        error instanceof GitLabTriageReadError && (error.status === 401 || error.status === 403)
+      reply(response, forbidden ? 403 : 503)
+    })
   }
 }

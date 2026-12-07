@@ -12,6 +12,8 @@ const USAGE = `Usage:
   orcad gitlab-triage templates <directory>        Export the Bot's four Issue templates.
   orcad gitlab-triage preview <hook-id> <issue-iid>  Preview a Bot assessment without saving it.
   orcad gitlab-triage results <hook-id>            Read recent Bot assessments.
+  orcad gitlab-triage status <hook-id>             Read the Host delivery cursor and backlog.
+  orcad gitlab-triage retry <hook-id> <sequence>   Requeue a failed Host delivery.
   orcad gitlab-triage list                         List historical Host project bindings.
   orcad gitlab-triage inbox <hook-id>              Read historical Host deliveries.
   orcad gitlab-triage actions <hook-id>            Read historical Host writeback outcomes.
@@ -99,6 +101,33 @@ export async function runOrcadGitLabTriageCommand(args: string[]): Promise<void>
       }
       return
     }
+  }
+  if ((command === 'status' || command === 'retry') && hookId) {
+    const sequence = Number(iid)
+    if (
+      (command === 'status' && args.length !== 2) ||
+      (command === 'retry' &&
+        (args.length !== 3 || !iid || !/^[1-9]\d*$/.test(iid) || !Number.isSafeInteger(sequence)))
+    ) {
+      throw new Error(USAGE)
+    }
+    const configs = await gitLabTriageBotConfigurations(process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG)
+    const config = configs.find((entry) => entry.hookId === hookId)
+    if (!config) {
+      throw new Error('Host delivery operations require a configured GitLab Connector binding')
+    }
+    const worker = BotsDbWorkerClient.forCommand()
+    try {
+      const queue = worker.gitLabTriageBot(userDataPath)
+      const outcome =
+        command === 'status'
+          ? await queue.deliveryStatus(config)
+          : { requeued: await queue.retryDelivery(config, sequence) }
+      console.log(JSON.stringify(outcome))
+    } finally {
+      worker.dispose()
+    }
+    return
   }
   if (
     !(command === 'list' && args.length === 1) &&

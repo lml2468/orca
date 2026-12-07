@@ -139,7 +139,18 @@ export async function startOrcadGitLabTriage(
   }
   const { gitLabTriageBotConfigurations } =
     await import('../../bots/gitlab-triage/gitlab-triage-bot-config')
-  const configs = await gitLabTriageBotConfigurations(path)
+  const configs = await gitLabTriageBotConfigurations(path).catch((error: unknown) => {
+    const reason =
+      error instanceof SyntaxError
+        ? 'invalid JSON'
+        : error instanceof Error && 'code' in error
+          ? 'unreadable binding file'
+          : error instanceof Error
+            ? error.message
+            : 'invalid binding'
+    console.warn('[gitlab-triage-bot] bindings could not be loaded', { reason })
+    return []
+  })
   if (!configs.length) {
     return
   }

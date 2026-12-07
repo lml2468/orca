@@ -1,0 +1,18 @@
+{
+  "sourceCommit": "f9190551080264c93b7707269f4bebb66d7539fd",
+  "casesSha256": "d2df2634f7669e8a895e584bfa1da6698147619e9f6dd2dd370e433ee03932eb",
+  "repliesSha256": "cb4486bcb385060820fa12295d7fb4d3894c1774c0ec1417fd36f08f95072c5c",
+  "historicalPrematurePromotions": [
+    { "snapshot": "F3:issue", "stage": "development_ready", "historical": "awaiting_confirmation" },
+    { "snapshot": "F3:note", "stage": "development_ready", "historical": "awaiting_confirmation" },
+    { "snapshot": "Q1:issue", "stage": "answer_ready", "historical": "ready" },
+    { "snapshot": "Q3:issue", "stage": "answer_ready", "historical": "ready" },
+    { "snapshot": "S1:issue", "stage": "investigation_ready", "historical": "ready" },
+    { "snapshot": "S2:issue", "stage": "investigation_ready", "historical": "ready" },
+    {
+      "snapshot": "S3:issue",
+      "stage": "resolution_or_handoff_ready",
+      "historical": "awaiting_confirmation"
+    }
+  ]
+}

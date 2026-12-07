@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { analyzeGitLabIssueStages } from '../../main/bots/gitlab-triage/gitlab-issue-extraction'
 import { gitLabIssueTemplates } from '../../main/bots/gitlab-triage/gitlab-issue-rules'
@@ -6,6 +9,7 @@ import {
   type GitLabIssueStageInput
 } from '../../main/bots/gitlab-triage/gitlab-issue-stages'
 import { gitLabTriagePolicy } from '../../main/gitlab/triage/gitlab-triage-decision'
+import baseline from './gitlab-issue-triage-baseline.json'
 import cases from './gitlab-issue-triage-cases.json'
 import replies from './gitlab-issue-triage-replies.json'
 
@@ -36,6 +40,24 @@ const recordings: Record<string, Record<string, unknown>> = replies
 const templates = gitLabIssueTemplates()
 const policy = gitLabTriagePolicy.parse({ typeLabels: { bug: 1 } })
 const fixtures: Fixture[] = [...cases.original, ...cases.added]
+
+it('keeps the frozen issue snapshots and historical stage regressions in the replay', () => {
+  for (const [file, digest] of [
+    ['gitlab-issue-triage-cases.json', baseline.casesSha256],
+    ['gitlab-issue-triage-replies.json', baseline.repliesSha256]
+  ]) {
+    const contents = readFileSync(join(process.cwd(), 'src', 'cli', 'bot-automation-eval', file))
+    expect(createHash('sha256').update(contents).digest('hex'), file).toBe(digest)
+  }
+  expect([cases.original.length, cases.added.length]).toEqual([12, 8])
+  expect(baseline.historicalPrematurePromotions).toHaveLength(7)
+  for (const { snapshot, stage } of baseline.historicalPrematurePromotions) {
+    const [key, phase] = snapshot.split(':')
+    const fixture = fixtures.find((entry) => entry.key === key)
+    expect(fixture?.expected[phase === 'issue' ? 0 : 1].stages[stage], snapshot).toBe('blocked')
+    expect(recordings[snapshot], snapshot).toBeDefined()
+  }
+})
 
 for (const fixture of fixtures) {
   for (const [index, expected] of fixture.expected.entries()) {
@@ -84,6 +106,12 @@ for (const fixture of fixtures) {
       expect(Object.fromEntries(result.stages.map(({ id, status }) => [id, status]))).toEqual(
         expected.stages
       )
+      for (const regression of baseline.historicalPrematurePromotions) {
+        if (regression.snapshot === key) {
+          const status = result.stages.find(({ id }) => id === regression.stage)?.status
+          expect(status, `${key} historically reached ${regression.historical}`).toBe('blocked')
+        }
+      }
       for (const [field, value] of Object.entries(expected.fields)) {
         if (!value) {
           throw new Error(`Missing field expectation for ${key}: ${field}`)

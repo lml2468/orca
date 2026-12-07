@@ -4,25 +4,25 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { GitLabTriageEvent } from './gitlab-triage-event'
 
 const id = lazyZodSchema(() => z.number().int().positive())
-const issue = lazyZodSchema(() =>
+const issueVisibility = lazyZodSchema(() =>
   z.object({
-    id: id.optional(),
     iid: id,
     project_id: id,
-    title: z.string(),
-    description: z.string().nullable(),
     confidential: z.boolean(),
-    state: z.string(),
     issue_type: z.string().optional(),
     labels: z.array(z.string())
   })
 )
+const issue = lazyZodSchema(() =>
+  issueVisibility.extend({
+    id: id.optional(),
+    title: z.string(),
+    description: z.string().nullable(),
+    state: z.string()
+  })
+)
 const candidates = lazyZodSchema(() =>
-  z.array(
-    issue
-      .pick({ iid: true, project_id: true, title: true, confidential: true, labels: true })
-      .extend({ description: z.string().nullable().optional() })
-  )
+  z.array(issueVisibility.extend({ title: z.string(), description: z.string().nullish() }))
 )
 export const gitLabTriageNote = lazyZodSchema(() =>
   z.object({
@@ -73,8 +73,19 @@ export async function readGitLabTriageJson(
   return { value: await response.json(), nextPage: response.headers.get('x-next-page') }
 }
 
-function requiresManualReview(names: string[]): boolean {
-  return names.some((name) => /^(?:security|vulnerability|incident)(?:$|\s|[:/_-])/i.test(name))
+function issueExclusion(
+  row: z.infer<typeof issueVisibility>
+): 'confidential' | 'manual_policy' | null {
+  if (row.confidential) {
+    return 'confidential'
+  }
+  if (
+    (row.issue_type !== undefined && row.issue_type !== 'issue') ||
+    row.labels.some((name) => /^(?:security|vulnerability|incident)(?:$|\s|[:/_-])/i.test(name))
+  ) {
+    return 'manual_policy'
+  }
+  return null
 }
 
 export function gitLabTriageProjectReader(project: GitLabTriageProject, signal: AbortSignal) {
@@ -107,47 +118,49 @@ export async function readGitLabTriageEvidence(
   if (current.iid !== event.issueIid || current.project_id !== project.projectId) {
     throw new GitLabTriageReadError(null)
   }
-  if (current.confidential) {
-    return { skipped: 'confidential' } as const
+  const exclusion = issueExclusion(current)
+  if (exclusion) {
+    return { skipped: exclusion } as const
   }
   if (current.state !== 'opened') {
     return { skipped: 'closed' } as const
   }
-  if (
-    (current.issue_type && current.issue_type !== 'issue') ||
-    requiresManualReview(current.labels)
-  ) {
-    return { skipped: 'manual_policy' } as const
-  }
-
   const notesPage = await read(`${issuePath}/notes?sort=desc&order_by=created_at&per_page=25`)
   const currentNotes = gitLabTriageNotes.parse(notesPage.value).slice(0, 25)
   const notesMayBeOmitted =
     Boolean(notesPage.nextPage) || (notesPage.nextPage === null && currentNotes.length === 25)
-  const noteBelongsToProject = (row: z.infer<typeof gitLabTriageNote>): boolean =>
-    row.project_id === undefined || row.project_id === project.projectId
   const visibleNote = (row: z.infer<typeof gitLabTriageNote>): boolean =>
-    noteBelongsToProject(row) &&
+    (row.project_id === undefined || row.project_id === project.projectId) &&
     !row.system &&
     !row.internal &&
     !row.confidential &&
     row.author.id !== project.botUserId
-  if (event.kind === 'note') {
-    let triggeringNote = currentNotes.find((row) => row.id === event.noteId)
-    if (!triggeringNote) {
-      const target = await read(`${issuePath}/notes/${event.noteId}`)
-      triggeringNote = gitLabTriageNote.parse(target.value)
-      if (triggeringNote.id !== event.noteId) {
-        throw new GitLabTriageReadError(null)
-      }
-      currentNotes.unshift(triggeringNote)
-    }
-    if (!visibleNote(triggeringNote)) {
-      return { skipped: 'note_not_visible' } as const
-    }
-  }
   const visible = currentNotes.filter(visibleNote)
   const visibleNotes = visible.slice(0, 15)
+  let notesOmitted = notesMayBeOmitted || visible.length > 15
+  if (event.kind === 'note' && !visibleNotes.some((row) => row.id === event.noteId)) {
+    let target = currentNotes.find((row) => row.id === event.noteId)
+    if (!target) {
+      const foundNote = await read(`${issuePath}/notes/${event.noteId}`).catch((error: unknown) => {
+        if (error instanceof GitLabTriageReadError && error.status === 404) {
+          return null
+        }
+        throw error
+      })
+      if (!foundNote) {
+        return { skipped: 'note_not_found' } as const
+      }
+      target = gitLabTriageNote.parse(foundNote.value)
+      if (target.id !== event.noteId) {
+        throw new GitLabTriageReadError(null)
+      }
+    }
+    if (!visibleNote(target)) {
+      return { skipped: 'note_not_visible' } as const
+    }
+    notesOmitted ||= visibleNotes.length === 15
+    visibleNotes.splice(14, 1, target)
+  }
   const evidence = {
     issue: {
       iid: current.iid,
@@ -169,7 +182,7 @@ export async function readGitLabTriageEvidence(
   const coverage = {
     titleTruncated: current.title.length > 512,
     descriptionTruncated: (current.description?.length ?? 0) > 16_000,
-    notesOmitted: notesMayBeOmitted || visible.length > 15,
+    notesOmitted,
     truncatedNoteIds: visibleNotes.filter(({ body }) => body.length > 2_000).map(({ id }) => id)
   }
   return { current, evidence, witness, coverage }
@@ -184,13 +197,15 @@ export async function readGitLabIssueSnapshot(
 ) {
   const evidence = await readGitLabTriageEvidence(project, event, signal)
   if (evidence.skipped) {
-    return { skipped: evidence.skipped }
+    return { skipped: evidence.skipped } as const
   }
   const { current, witness } = evidence
   const read = gitLabTriageProjectReader(project, signal)
   const query = new URLSearchParams({
     scope: 'all',
     state: 'all',
+    issue_type: 'issue',
+    confidential: 'false',
     search: current.title.trim().slice(0, 120),
     per_page: '20'
   })
@@ -221,10 +236,7 @@ export async function readGitLabIssueSnapshot(
       .parse(candidateResponse.value)
       .filter(
         (row) =>
-          row.project_id === project.projectId &&
-          row.iid !== current.iid &&
-          !row.confidential &&
-          !requiresManualReview(row.labels)
+          row.project_id === project.projectId && row.iid !== current.iid && !issueExclusion(row)
       )
       .slice(0, 12)
       .map((row) => ({

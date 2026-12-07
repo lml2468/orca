@@ -2,17 +2,25 @@ import { createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import {
   gitLabFeedDeliveries,
-  gitLabFeedSnapshot,
-  type GitLabFeedDelivery
+  gitLabFeedSnapshot
 } from '../../gitlab/triage/gitlab-project-contract'
 import type { GitLabTriageEvent } from '../../gitlab/triage/gitlab-triage-event'
 import type { GitLabTriageBotConfig } from './gitlab-triage-bot-config'
-import type { GitLabBotDecision } from './gitlab-triage-bot-store'
+import type { GitLabBotDecision, GitLabBotWork } from './gitlab-triage-bot-store'
 import type { GitLabTriageBotRemote } from './gitlab-triage-bot-store-ops'
 import { GITLAB_ISSUE_RULE_VERSION } from './gitlab-issue-rules'
 import { decideGitLabIssueStages } from './gitlab-issue-stages'
 import { GITLAB_ISSUE_EXTRACTION_REVISION } from './gitlab-issue-extraction'
 import type { GitLabTriageBotInference } from './gitlab-triage-bot-inference'
+import { gitLabTriageReportText } from './gitlab-triage-bot-report'
+
+class ConnectorReadError extends Error {
+  constructor(readonly status: number) {
+    super(`Connector read returned HTTP ${status}`)
+  }
+}
+
+const MAX_CONCURRENT_ASSESSMENTS = 4
 
 async function read(config: GitLabTriageBotConfig, route: string, signal: AbortSignal) {
   const response = await fetch(`${config.feedUrl}/${route}`, {
@@ -22,7 +30,7 @@ async function read(config: GitLabTriageBotConfig, route: string, signal: AbortS
   })
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Error(`Connector read returned HTTP ${response.status}`)
+    throw new ConnectorReadError(response.status)
   }
   const body: unknown = await response.json()
   return body
@@ -115,67 +123,162 @@ export function startGitLabTriageBots(
   configs: readonly GitLabTriageBotConfig[],
   options: {
     inference: GitLabTriageBotInference
-    report?: (
-      config: GitLabTriageBotConfig,
-      delivery: GitLabFeedDelivery,
-      result: GitLabBotDecision
-    ) => Promise<void>
+    report?: (config: GitLabTriageBotConfig, deliveryId: string, text: string) => Promise<void>
   }
 ): () => Promise<void> {
   const stop = new AbortController()
   const { signal } = stop
+  const assessments = new Set<Promise<void>>()
 
-  async function run(config: GitLabTriageBotConfig): Promise<void> {
+  const active = (config: GitLabTriageBotConfig) => options.inference(config.botId) !== null
+  const retryDelay = (attempts: number) => 3_000 * 2 ** Math.min(attempts, 6)
+  async function poll(
+    config: GitLabTriageBotConfig,
+    operation: string,
+    step: () => Promise<boolean>
+  ): Promise<void> {
     let unavailable = false
     while (!signal.aborted) {
       try {
-        if (options.inference(config.botId)) {
-          let cursor = await store.cursor(config)
-          const feed = gitLabFeedDeliveries.parse(
-            await read(config, `events?after=${cursor}`, signal)
-          )
-          assertProject(config, feed)
-          for (const delivery of feed.deliveries) {
-            signal.throwIfAborted()
-            if (!options.inference(config.botId) || delivery.sequence <= cursor) {
-              break
-            }
-            const prior = await store.snapshot(config, delivery.event.issueIid)
-            const result = await evaluate(config, delivery.event, signal, options.inference, prior)
-            signal.throwIfAborted()
-            if (!options.inference(config.botId)) {
-              break
-            }
-            const ignoredNote =
-              result?.decision.status === 'skipped' &&
-              ['note_not_found', 'note_not_visible'].includes(result.decision.reason)
-            if (!(await store.complete(config, cursor, delivery, ignoredNote ? null : result))) {
-              break
-            }
-            cursor = delivery.sequence
-            if (result && result.decision.status !== 'skipped') {
-              await options.report?.(config, delivery, result).catch(() => {
-                console.warn(
-                  '[gitlab-triage-bot] result saved, but could not report it to the Bot chat'
-                )
-              })
-            }
-          }
-        }
+        const progressed = active(config) && (await step())
         unavailable = false
-      } catch {
+        if (progressed) {
+          continue
+        }
+      } catch (error) {
         if (!signal.aborted && !unavailable) {
           unavailable = true
-          console.warn('[gitlab-triage-bot] could not process a delivery; it will retry')
+          console.warn('[gitlab-triage-bot] operation will retry', {
+            projectId: config.projectId,
+            operation,
+            status: error instanceof ConnectorReadError ? error.status : undefined
+          })
         }
       }
       await wait(3_000, undefined, { signal, ref: false }).catch(() => undefined)
     }
   }
 
-  const workers = configs.map(run)
+  async function takeDeliveries(config: GitLabTriageBotConfig) {
+    const cursor = await store.cursor(config)
+    const feed = gitLabFeedDeliveries.parse(await read(config, `events?after=${cursor}`, signal))
+    assertProject(config, feed)
+    signal.throwIfAborted()
+    return (
+      feed.deliveries.length > 0 &&
+      active(config) &&
+      (await store.accept(config, cursor, feed.deliveries))
+    )
+  }
+
+  async function assessDelivery(config: GitLabTriageBotConfig, delivery: GitLabBotWork) {
+    const prior = await store.snapshot(config, delivery.event.issueIid)
+    let result: GitLabBotDecision | null
+    try {
+      result = await evaluate(config, delivery.event, signal, options.inference, prior)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!active(config)) {
+        return
+      }
+      if (error instanceof ConnectorReadError && (error.status === 401 || error.status === 403)) {
+        throw error
+      }
+      const retryAt = delivery.attempts < 3 ? Date.now() + retryDelay(delivery.attempts) : null
+      await store.failDelivery(config, delivery, {
+        reason:
+          error instanceof ConnectorReadError
+            ? `connector_http_${error.status}`
+            : 'assessment_failed',
+        retryAt
+      })
+      if (retryAt === null) {
+        console.warn('[gitlab-triage-bot] assessment requires a manual retry', {
+          projectId: config.projectId,
+          issueIid: delivery.event.issueIid,
+          sequence: delivery.sequence
+        })
+      }
+      return
+    }
+    signal.throwIfAborted()
+    if (!active(config)) {
+      return
+    }
+    const ignoredNote =
+      result?.decision.status === 'skipped' &&
+      ['note_not_found', 'note_not_visible'].includes(result.decision.reason)
+    const report =
+      options.report && result && result.decision.status !== 'skipped'
+        ? gitLabTriageReportText(config, delivery.event.issueIid, result.decision)
+        : null
+    await store.complete(config, delivery, ignoredNote ? null : result, report)
+  }
+
+  function runAssessments(config: GitLabTriageBotConfig) {
+    const issueIids = new Set<number>()
+    let retryAt = 0
+    return poll(config, 'assessment', async () => {
+      const now = Date.now()
+      if (assessments.size >= MAX_CONCURRENT_ASSESSMENTS || now < retryAt) {
+        return false
+      }
+      const delivery = await store.nextDelivery(config, now, [...issueIids])
+      if (!delivery || !active(config) || assessments.size >= MAX_CONCURRENT_ASSESSMENTS) {
+        return false
+      }
+      signal.throwIfAborted()
+      const { issueIid } = delivery.event
+      issueIids.add(issueIid)
+      const running = assessDelivery(config, delivery)
+        .catch((error: unknown) => {
+          if (!signal.aborted && Date.now() >= retryAt) {
+            retryAt = Date.now() + 3_000
+            console.warn('[gitlab-triage-bot] assessment worker will retry', {
+              projectId: config.projectId,
+              status: error instanceof ConnectorReadError ? error.status : undefined
+            })
+          }
+        })
+        .finally(() => {
+          assessments.delete(running)
+          issueIids.delete(issueIid)
+        })
+      assessments.add(running)
+      return true
+    })
+  }
+
+  async function sendNotification(
+    config: GitLabTriageBotConfig,
+    report: NonNullable<typeof options.report>
+  ) {
+    const notification = await store.nextNotification(config, Date.now())
+    if (!notification) {
+      return false
+    }
+    signal.throwIfAborted()
+    let retryAt: number | null = null
+    try {
+      await report(config, notification.deliveryId, notification.body)
+    } catch {
+      retryAt = Date.now() + retryDelay(notification.attempts)
+    }
+    await store.finishNotification(config, notification, retryAt)
+    return true
+  }
+
+  const workers = configs.flatMap((config) => {
+    const report = options.report
+    return [
+      poll(config, 'feed', () => takeDeliveries(config)),
+      runAssessments(config),
+      ...(report ? [poll(config, 'notification', () => sendNotification(config, report))] : [])
+    ]
+  })
   return async () => {
     stop.abort()
     await Promise.all(workers)
+    await Promise.all(assessments)
   }
 }
