@@ -25,11 +25,13 @@ export type GitLabBotDecision = {
   decision: GitLabIssueStageDecision | { status: 'skipped'; reason: string }
   snapshot: string | null
   witness?: string
+  timings?: { queueMs?: number; readMs: number; modelMs: number }
 }
-export type GitLabBotWork = GitLabFeedDelivery & { attempts: number }
+export type GitLabBotWork = GitLabFeedDelivery & { attempts: number; acceptedAt: number }
 type AssessmentFailure = { reason: string; retryAt: number | null }
 
-const DELIVERY_COLUMNS = 'sequence, delivery_id AS deliveryId, event, attempts'
+const DELIVERY_COLUMNS =
+  'sequence, delivery_id AS deliveryId, event, attempts, accepted_at AS acceptedAt'
 
 export class GitLabTriageBotStore {
   private readonly db: SyncDatabase
@@ -134,7 +136,8 @@ export class GitLabTriageBotStore {
           sequence: Number(row.sequence),
           deliveryId: String(row.deliveryId),
           event: gitLabStoredEvent.parse(JSON.parse(String(row.event))),
-          attempts: Number(row.attempts)
+          attempts: Number(row.attempts),
+          acceptedAt: Number(row.acceptedAt)
         }
       : null
   }
@@ -178,11 +181,11 @@ export class GitLabTriageBotStore {
         const written = this.db
           .prepare(`
           INSERT INTO gitlab_bot_results
-            (bot_id, hook_id, issue_iid, delivery_id, evaluated_at, snapshot, decision, sequence, witness)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (bot_id, hook_id, issue_iid, delivery_id, evaluated_at, snapshot, decision, sequence, witness, timings)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(bot_id, hook_id, issue_iid) DO UPDATE SET delivery_id=excluded.delivery_id,
             evaluated_at=excluded.evaluated_at, snapshot=excluded.snapshot, decision=excluded.decision,
-            sequence=excluded.sequence, witness=excluded.witness
+            sequence=excluded.sequence, witness=excluded.witness, timings=excluded.timings
           WHERE excluded.sequence > gitlab_bot_results.sequence
         `)
           .run(
@@ -194,7 +197,8 @@ export class GitLabTriageBotStore {
             result.snapshot,
             JSON.stringify(result.decision),
             delivery.sequence,
-            result.witness ?? null
+            result.witness ?? null,
+            result.timings ? JSON.stringify(result.timings) : null
           )
         if (written.changes !== 0) {
           expireIssueConfirmations(

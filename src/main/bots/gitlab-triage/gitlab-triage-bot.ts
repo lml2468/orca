@@ -14,9 +14,8 @@ import { GITLAB_ISSUE_EXTRACTION_REVISION } from './gitlab-issue-extraction'
 import type { GitLabTriageBotInference } from './gitlab-triage-bot-inference'
 import { gitLabTriageReportText } from './gitlab-triage-bot-report'
 
+import { runGitLabAssessments } from './gitlab-triage-assessment-queue'
 import { assertProject, ConnectorReadError, readGitLabFeed } from './gitlab-triage-feed-client'
-
-const MAX_CONCURRENT_ASSESSMENTS = 4
 
 async function evaluate(
   config: GitLabTriageBotConfig,
@@ -29,6 +28,7 @@ async function evaluate(
   if (!bot) {
     return null
   }
+  const readStartedAt = Date.now()
   const note = event.kind === 'note' ? `?note=${event.noteId}` : ''
   let result = gitLabFeedSnapshot.parse(
     await readGitLabFeed(config, `issues/${event.issueIid}${note}`, signal)
@@ -44,10 +44,12 @@ async function evaluate(
     )
     assertProject(config, result)
   }
+  const readMs = Date.now() - readStartedAt
   const { evidence } = result
   if ('skipped' in evidence) {
     return {
       snapshot: null,
+      timings: { readMs, modelMs: 0 },
       decision: { status: 'skipped', reason: evidence.skipped }
     }
   }
@@ -78,12 +80,15 @@ async function evaluate(
   if (snapshot === previous || !active()) {
     return null
   }
+  const modelStartedAt = Date.now()
   const response = await bot.assess(input, signal, active)
+  const modelMs = Date.now() - modelStartedAt
   const decision = decideGitLabIssueStages(input, response)
   return {
     decision,
     snapshot: decision.status === 'manual_review' ? null : snapshot,
-    witness: evidence.witness
+    witness: evidence.witness,
+    timings: { readMs, modelMs }
   }
 }
 
@@ -115,7 +120,6 @@ export function startGitLabTriageBots(
 ): () => Promise<void> {
   const stop = new AbortController()
   const { signal } = stop
-  const assessments = new Set<Promise<void>>()
 
   const active = (config: GitLabTriageBotConfig) => options.inference(config.botId) !== null
   const retryDelay = (attempts: number) => 3_000 * 2 ** Math.min(attempts, 6)
@@ -147,7 +151,7 @@ export function startGitLabTriageBots(
   }
 
   async function takeDeliveries(config: GitLabTriageBotConfig) {
-    const { sequence, deliveryId } = await store.checkpoint(config)
+    const { sequence, deliveryId, feedError } = await store.checkpoint(config)
     const query = new URLSearchParams({ after: String(sequence) })
     if (deliveryId) {
       query.set('afterDelivery', deliveryId)
@@ -158,7 +162,9 @@ export function startGitLabTriageBots(
       )
       assertProject(config, feed)
       signal.throwIfAborted()
-      await store.markFeedCheckpoint(config, sequence, null)
+      if (feedError) {
+        await store.markFeedCheckpoint(config, sequence, null)
+      }
       return (
         feed.deliveries.length > 0 &&
         active(config) &&
@@ -173,6 +179,7 @@ export function startGitLabTriageBots(
   }
 
   async function assessDelivery(config: GitLabTriageBotConfig, delivery: GitLabBotWork) {
+    const queueMs = Date.now() - delivery.acceptedAt
     const prior = await store.snapshot(config, delivery.event.issueIid)
     let result: GitLabBotDecision | null
     try {
@@ -210,41 +217,10 @@ export function startGitLabTriageBots(
       options.report && result && result.decision.status !== 'skipped'
         ? gitLabTriageReportText(config, delivery.event.issueIid, result.decision)
         : null
+    if (result?.timings) {
+      result.timings.queueMs = queueMs
+    }
     await store.complete(config, delivery, result, report)
-  }
-
-  function runAssessments(config: GitLabTriageBotConfig) {
-    const issueIids = new Set<number>()
-    let retryAt = 0
-    return poll(config, 'assessment', async () => {
-      const now = Date.now()
-      if (assessments.size >= MAX_CONCURRENT_ASSESSMENTS || now < retryAt) {
-        return false
-      }
-      const delivery = await store.nextDelivery(config, now, [...issueIids])
-      if (!delivery || !active(config) || assessments.size >= MAX_CONCURRENT_ASSESSMENTS) {
-        return false
-      }
-      signal.throwIfAborted()
-      const { issueIid } = delivery.event
-      issueIids.add(issueIid)
-      const running = assessDelivery(config, delivery)
-        .catch((error: unknown) => {
-          if (!signal.aborted && Date.now() >= retryAt) {
-            retryAt = Date.now() + 3_000
-            console.warn('[gitlab-triage-bot] assessment worker will retry', {
-              projectId: config.projectId,
-              status: error instanceof ConnectorReadError ? error.status : undefined
-            })
-          }
-        })
-        .finally(() => {
-          assessments.delete(running)
-          issueIids.delete(issueIid)
-        })
-      assessments.add(running)
-      return true
-    })
   }
 
   async function sendNotification(
@@ -270,13 +246,12 @@ export function startGitLabTriageBots(
     const report = options.report
     return [
       poll(config, 'feed', () => takeDeliveries(config)),
-      runAssessments(config),
       ...(report ? [poll(config, 'notification', () => sendNotification(config, report))] : [])
     ]
   })
+  const assessmentWorker = runGitLabAssessments(store, configs, { signal, active, assessDelivery })
   return async () => {
     stop.abort()
-    await Promise.all(workers)
-    await Promise.all(assessments)
+    await Promise.all([...workers, assessmentWorker])
   }
 }

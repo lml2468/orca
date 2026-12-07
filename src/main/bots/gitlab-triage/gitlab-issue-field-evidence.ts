@@ -5,14 +5,13 @@ import {
 import {
   explicitFeatureEdgeCondition,
   identifiesFeatureActor,
-  isFeatureProposal,
+  quotesFeatureProposal,
   reportsCurrentFriction,
   statesDeliveryScope,
   statesEdgeBehavior,
   statesFeatureOutcome,
   statesFeatureScenario,
-  supportsEdgeBehavior,
-  supportsFeatureProblem
+  supportsEdgeBehavior
 } from './gitlab-feature-evidence'
 import {
   diagnosticAnchor,
@@ -139,12 +138,14 @@ export function supportsIssueField(field: string, evidence: IssueEvidence, docum
     case 'reproductionSteps':
       return supportsReproductionSteps(evidence.quote, document)
     case 'problem':
-      return supportsFeatureProblem(evidence.quote)
+      return (
+        reportsCurrentFriction(evidence.quote) || !quotesFeatureProposal(evidence.quote, document)
+      )
     case 'useCase':
-      return !isFeatureProposal(evidence.quote)
+      return !quotesFeatureProposal(evidence.quote, document)
     case 'mainFlow':
       return (
-        !isFeatureProposal(evidence.quote) &&
+        !quotesFeatureProposal(evidence.quote, document) &&
         !statesFeatureScenario(evidence.quote) &&
         !ASPIRATION.test(evidence.quote)
       )
@@ -155,7 +156,7 @@ export function supportsIssueField(field: string, evidence: IssueEvidence, docum
     case 'acceptanceCriteria':
       return (
         specifiesAcceptanceCriteria(evidence.quote) &&
-        !isFeatureProposal(evidence.quote) &&
+        !quotesFeatureProposal(evidence.quote, document) &&
         !ASPIRATION.test(evidence.quote)
       )
     case 'acceptanceResults':

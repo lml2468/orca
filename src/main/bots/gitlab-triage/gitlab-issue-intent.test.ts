@@ -68,6 +68,13 @@ it('distinguishes proposals, definitions and a restored workflow from other fiel
   const proposal = 'Could we bookmark this view in one click?'
   for (const field of ['problem', 'useCase', 'mainFlow', 'acceptanceCriteria']) {
     expect(supports(field, proposal)).toBe(false)
+    expect(
+      supportsIssueField(
+        field,
+        { source: 'description', quote: 'bookmark this view in one click' },
+        proposal
+      )
+    ).toBe(false)
   }
   const activity = 'During the weekly check, coordinators set three region filters.'
   expect(supports('useCase', activity)).toBe(true)
@@ -88,6 +95,7 @@ it('distinguishes proposals, definitions and a restored workflow from other fiel
   expect(supports('workaroundRecord', 'After the retry, the file opened normally.')).toBe(false)
   expect(supports('scope', 'Product has yet to decide what this release will cover.')).toBe(false)
   expect(supports('scope', 'This release covers the web client.')).toBe(true)
+  expect(supports('scope', '首版仅包括上传页面。')).toBe(true)
   expect(
     identifiesScopedWorkflowResource(
       'I need to publish the roster for Clinic Scheduling with the Admin role.'

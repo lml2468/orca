@@ -124,7 +124,7 @@ export function readIssueAssessments(
   return db
     .prepare(`
     SELECT result.issue_iid AS issueIid, result.delivery_id AS deliveryId,
-      evaluated_at AS evaluatedAt, decision,
+      evaluated_at AS evaluatedAt, decision, timings,
       CASE WHEN cursor.feed_error IS NOT NULL THEN 'feed_unavailable'
         WHEN EXISTS (
           SELECT 1 FROM gitlab_bot_deliveries AS newer
@@ -138,12 +138,13 @@ export function readIssueAssessments(
     WHERE result.bot_id=? AND result.hook_id=? ORDER BY evaluated_at DESC LIMIT 100
   `)
     .all(botId, hookId)
-    .map(({ decision, ...row }) => {
+    .map(({ decision, timings, ...row }) => {
       const parsed: unknown = JSON.parse(String(decision))
       return {
         ...row,
         botId,
         mode: 'dry_run',
+        timings: typeof timings === 'string' ? JSON.parse(timings) : null,
         decision:
           row.freshness === 'current'
             ? projectIssueConfirmations(

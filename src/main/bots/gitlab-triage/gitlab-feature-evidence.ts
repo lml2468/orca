@@ -17,7 +17,7 @@ const EDGE_REACTION =
   /\b(?:shows?|displays?|rejects?|prevents?|cannot overwrite)\b|\u663e\u793a|\u63d0\u793a|\u770b\u5230|\u4e0d\u80fd\u8986\u76d6|\u62d2\u7edd/i
 
 const DELIVERY_SCOPE =
-  /(?:^|[.!?]\s+)(?:scope|in scope|out of scope)\s*:\s*\S|\b(?:this (?:release|iteration|change)|initial release|first release)\b.{0,65}\b(?:includes?|excludes?|covers?|limited to|only|does not include)\b|(?:\u672c\u671f|\u672c\u6b21|\u9996\u7248|\u7b2c\u4e00\u7248).{0,22}(?:\u8986\u76d6|\u5305\u542b|\u7eb3\u5165|\u4e0d\u542b|\u6392\u9664|\u4ec5\u9650|\u53ea\u5305\u62ec)/i
+  /(?:^|[.!?]\s+)(?:scope|in scope|out of scope)\s*:\s*\S|\b(?:this (?:release|iteration|change)|initial release|first release)\b.{0,65}\b(?:includes?|excludes?|covers?|limited to|only|does not include)\b|(?:\u672c\u671f|\u672c\u6b21|\u9996\u7248|\u7b2c\u4e00\u7248).{0,22}(?:\u8986\u76d6|\u5305\u542b|\u7eb3\u5165|\u4e0d\u542b|\u6392\u9664|\u4ec5\u9650|(?:\u4ec5|\u53ea)\u5305\u62ec)/i
 const SCOPE_PENDING =
   /\b(?:scope.{0,14}(?:not (?:set|defined)|tbd|pending|unknown|undecided)|not (?:set|defined|agreed on) the scope|scope:\s*(?:tbd|none|unknown)|(?:has|have|had) yet to (?:decide|define|agree|determine|set))\b|\u8303\u56f4(?:\u5c1a)?(?:\u672a|\u6ca1\u6709)\u786e\u5b9a/i
 
@@ -37,8 +37,15 @@ export function isFeatureProposal(text: string): boolean {
   return FEATURE_PROPOSAL.test(text)
 }
 
-export function supportsFeatureProblem(text: string): boolean {
-  return !FEATURE_PROPOSAL.test(text) || reportsCurrentFriction(text)
+const sentenceSegments = new Intl.Segmenter(['en', 'zh'], { granularity: 'sentence' })
+
+export function quotesFeatureProposal(quote: string, document: string): boolean {
+  return (
+    isFeatureProposal(quote) ||
+    [...sentenceSegments.segment(document)].some(
+      ({ segment }) => segment.includes(quote) && isFeatureProposal(segment.trim())
+    )
+  )
 }
 
 export function statesFeatureScenario(text: string): boolean {

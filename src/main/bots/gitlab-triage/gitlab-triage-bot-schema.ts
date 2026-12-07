@@ -76,5 +76,9 @@ export const GITLAB_BOT_STORAGE_MIGRATIONS = [
       ALTER TABLE gitlab_bot_cursors ADD COLUMN feed_error TEXT;
       ALTER TABLE gitlab_bot_results ADD COLUMN witness TEXT;
     `
+  },
+  {
+    raisesWriteFloor: true,
+    sql: 'ALTER TABLE gitlab_bot_results ADD COLUMN timings TEXT'
   }
 ]

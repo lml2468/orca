@@ -6,7 +6,7 @@ type Assignment = Pick<GitLabTriageBotConfig, 'botId' | 'hookId'>
 export function readFeedCheckpoint(db: SyncDatabase, { botId, hookId }: Assignment) {
   const row = db
     .prepare(`
-    SELECT cursor.sequence, delivery.delivery_id AS deliveryId
+    SELECT cursor.sequence, cursor.feed_error AS feedError, delivery.delivery_id AS deliveryId
     FROM gitlab_bot_cursors AS cursor
     LEFT JOIN gitlab_bot_deliveries AS delivery USING (bot_id, hook_id, sequence)
     WHERE cursor.bot_id = ? AND cursor.hook_id = ?
@@ -14,7 +14,8 @@ export function readFeedCheckpoint(db: SyncDatabase, { botId, hookId }: Assignme
     .get(botId, hookId)
   return {
     sequence: Number(row?.sequence ?? 0),
-    deliveryId: typeof row?.deliveryId === 'string' ? row.deliveryId : null
+    deliveryId: typeof row?.deliveryId === 'string' ? row.deliveryId : null,
+    feedError: typeof row?.feedError === 'string' ? row.feedError : null
   }
 }
 

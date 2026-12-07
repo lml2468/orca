@@ -24,7 +24,11 @@ it('persists accepted work across restart and prevents retried older events from
     const batch = [delivery(1, 1), delivery(2, 1), delivery(3, 2)]
     expect(worker.accept(assignment, 0, batch)).toBe(true)
     expect(otherWorker.accept(assignment, 0, batch)).toBe(false)
-    expect(worker.checkpoint(assignment)).toEqual({ sequence: 3, deliveryId: 'delivery-3' })
+    expect(worker.checkpoint(assignment)).toEqual({
+      sequence: 3,
+      deliveryId: 'delivery-3',
+      feedError: null
+    })
     worker.markFeedCheckpoint(assignment, 2, 'checkpoint_mismatch')
     expect(worker.deliveryStatus(assignment).feedError).toBeNull()
     worker.markFeedCheckpoint(assignment, 3, 'checkpoint_mismatch')
