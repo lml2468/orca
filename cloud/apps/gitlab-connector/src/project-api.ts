@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { GITLAB_PROJECT_FEED_PATH } from '../../../../src/main/gitlab/triage/gitlab-project-contract'
-import type { GitLabProjectFeed } from '../../../../src/main/gitlab/triage/gitlab-project-feed'
+import type { GitLabProjectFeed } from './project-feed'
 import {
   GitLabTriageReadError,
   readGitLabIssueSnapshot

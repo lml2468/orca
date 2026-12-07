@@ -1,12 +1,12 @@
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '../../../../src/shared/schema/lazy-zod-schema'
 import {
   GITLAB_RECEIPT_MIGRATION,
   GitLabProjectReceipts,
   type Binding
-} from './gitlab-project-receipts'
-import { gitLabTriageSecretDigest } from './gitlab-triage-receiver'
+} from '../../../../src/main/gitlab/triage/gitlab-project-receipts'
+import { gitLabTriageSecretDigest } from '../../../../src/main/gitlab/triage/gitlab-triage-receiver'
 
 const MIGRATIONS = [
   GITLAB_RECEIPT_MIGRATION,

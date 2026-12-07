@@ -23,7 +23,11 @@ export * from './bots-lifecycle-params'
 export const BotGitLabTriagePreview = lazyZodSchema(() =>
   z.strictObject({
     hookId: z.string().regex(/^[a-zA-Z0-9_-]{22}$/),
-    issueIid: z.number().int().positive()
+    issueIid: z.number().int().positive(),
+    bindingProof: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional()
   })
 )
 

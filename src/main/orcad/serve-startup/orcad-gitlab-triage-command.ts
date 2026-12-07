@@ -1,7 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { BotsDbWorkerClient } from '../../bots/db-worker/bots-db-worker-client'
-import { gitLabTriageBotConfigurations } from '../../bots/gitlab-triage/gitlab-triage-bot-config'
+import {
+  gitLabTriageBotConfigurations,
+  gitLabTriagePreviewProof
+} from '../../bots/gitlab-triage/gitlab-triage-bot-config'
 import { gitLabIssueTemplates } from '../../bots/gitlab-triage/gitlab-issue-rules'
 import { resolveUserDataPath } from '../host-runtime/orcad-app-paths'
 
@@ -15,21 +18,33 @@ const USAGE = `Usage:
 
 Bot assignments use ORCA_GITLAB_TRIAGE_BOT_CONFIG. Results use the Host's ORCA_USER_DATA directory.`
 
-function exportTemplates(directory: string): string[] {
+async function readTemplate(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, 'utf8')
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return null
+    }
+    throw error
+  }
+}
+
+async function exportTemplates(directory: string): Promise<string[]> {
   const target = resolve(directory)
   const templates = gitLabIssueTemplates().map(({ filename, markdown }) => ({
     path: join(target, filename),
     markdown
   }))
-  for (const { path, markdown } of templates) {
-    if (existsSync(path) && readFileSync(path, 'utf8') !== markdown) {
+  const existing = await Promise.all(templates.map(({ path }) => readTemplate(path)))
+  for (const [index, { path, markdown }] of templates.entries()) {
+    if (existing[index] !== null && existing[index] !== markdown) {
       throw new Error(`A different template already exists at ${path}`)
     }
   }
-  mkdirSync(target, { recursive: true })
-  for (const { path, markdown } of templates) {
-    if (!existsSync(path)) {
-      writeFileSync(path, markdown, { flag: 'wx' })
+  await mkdir(target, { recursive: true })
+  for (const [index, { path, markdown }] of templates.entries()) {
+    if (existing[index] === null) {
+      await writeFile(path, markdown, { flag: 'wx' })
     }
   }
   return templates.map(({ path }) => path)
@@ -42,7 +57,7 @@ export async function runOrcadGitLabTriageCommand(args: string[]): Promise<void>
     return
   }
   if (command === 'templates' && hookId && args.length === 2) {
-    console.log(JSON.stringify(exportTemplates(hookId)))
+    console.log(JSON.stringify(await exportTemplates(hookId)))
     return
   }
   const userDataPath = resolveUserDataPath()
@@ -58,15 +73,22 @@ export async function runOrcadGitLabTriageCommand(args: string[]): Promise<void>
     }
     const { RuntimeClient } = await import('../../../cli/runtime/client')
     const client = new RuntimeClient(userDataPath, 365_000, null, null)
+    const configs = await gitLabTriageBotConfigurations(process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG)
+    const config = configs.find((entry) => entry.hookId === hookId)
+    if (!config) {
+      throw new Error('Preview requires the same project binding as the running Host')
+    }
+    const issueIid = Number(iid)
     const { result } = await client.call('bots.gitlabTriage.preview', {
       hookId,
-      issueIid: Number(iid)
+      issueIid,
+      bindingProof: gitLabTriagePreviewProof(config, issueIid)
     })
     console.log(JSON.stringify(result))
     return
   }
   if (command === 'results' && hookId && args.length === 2) {
-    const configs = gitLabTriageBotConfigurations(process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG)
+    const configs = await gitLabTriageBotConfigurations(process.env.ORCA_GITLAB_TRIAGE_BOT_CONFIG)
     const config = configs.find((entry) => entry.hookId === hookId)
     if (config) {
       const worker = BotsDbWorkerClient.forCommand()

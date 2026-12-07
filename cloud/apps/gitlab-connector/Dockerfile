@@ -9,7 +9,6 @@ RUN npm install --prefix /opt/pnpm --ignore-scripts --no-audit --no-fund "$(node
   && pnpm install --filter @orca-cloud/gitlab-connector --frozen-lockfile
 COPY cloud/apps/gitlab-connector apps/gitlab-connector
 COPY src/main/gitlab/triage/gitlab-project-contract.ts \
-     src/main/gitlab/triage/gitlab-project-feed.ts \
      src/main/gitlab/triage/gitlab-project-reads.ts \
      src/main/gitlab/triage/gitlab-project-receipts.ts \
      src/main/gitlab/triage/gitlab-triage-binding.ts \

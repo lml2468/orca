@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { GitLabProjectFeed } from './gitlab-project-feed'
+import { GitLabProjectFeed } from '../../../../cloud/apps/gitlab-connector/src/project-feed'
 import { GitLabTriageDatabase } from './gitlab-triage-database'
 import { gitLabTriageSecretDigest } from './gitlab-triage-receiver'
 

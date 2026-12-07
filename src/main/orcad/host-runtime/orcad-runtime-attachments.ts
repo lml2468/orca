@@ -139,7 +139,7 @@ export async function startOrcadGitLabTriage(
   }
   const { gitLabTriageBotConfigurations } =
     await import('../../bots/gitlab-triage/gitlab-triage-bot-config')
-  const configs = gitLabTriageBotConfigurations(path)
+  const configs = await gitLabTriageBotConfigurations(path)
   if (!configs.length) {
     return
   }

@@ -10,7 +10,7 @@ import {
   gitLabTriageSecretDigest,
   startGitLabTriageReceiver
 } from '../../../../src/main/gitlab/triage/gitlab-triage-receiver'
-import { GitLabProjectFeed } from '../../../../src/main/gitlab/triage/gitlab-project-feed'
+import { GitLabProjectFeed } from './project-feed'
 import { sealOrcadSecret } from '../../../../src/main/orcad/credentials/orcad-secret-sealing'
 import { serveGitLabProjectReads } from './project-api'
 

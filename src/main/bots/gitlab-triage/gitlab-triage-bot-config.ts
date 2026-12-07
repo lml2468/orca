@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { createHmac } from 'node:crypto'
 import { isIP } from 'node:net'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -26,14 +27,14 @@ const configuration = lazyZodSchema(() =>
     .max(100)
 )
 
-export function gitLabTriageBotConfigurations(path: string | undefined) {
+export async function gitLabTriageBotConfigurations(path: string | undefined) {
   if (!path) {
     return []
   }
   if (!isAbsolute(path)) {
     throw new Error('ORCA_GITLAB_TRIAGE_BOT_CONFIG must be an absolute path')
   }
-  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  const raw: unknown = JSON.parse(await readFile(path, 'utf8'))
   const result = configuration.safeParse(raw)
   if (!result.success) {
     throw new Error('Invalid GitLab triage Bot configuration')
@@ -67,4 +68,12 @@ export function gitLabTriageBotConfigurations(path: string | undefined) {
   })
 }
 
-export type GitLabTriageBotConfig = ReturnType<typeof gitLabTriageBotConfigurations>[number]
+export type GitLabTriageBotConfig = Awaited<
+  ReturnType<typeof gitLabTriageBotConfigurations>
+>[number]
+
+export function gitLabTriagePreviewProof(config: GitLabTriageBotConfig, issueIid: number): string {
+  return createHmac('sha256', config.consumerToken)
+    .update(`${config.hookId}:${issueIid}`)
+    .digest('hex')
+}
