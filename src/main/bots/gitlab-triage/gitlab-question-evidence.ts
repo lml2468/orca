@@ -2,6 +2,8 @@ const CONTEXT =
   /\b(?:versions?|roles?|clients?|deployments?|editions?|permissions?)\b|(?:\u7248\u672c|\u89d2\u8272|\u5ba2\u6237\u7aef|\u5b89\u88c5\u7c7b\u578b|\u90e8\u7f72|\u6743\u9650)/i
 const CONTEXT_INVARIANT_RULE =
   /\b(?:same|identical|uniform) (?:definition|meaning|rule|behavior|behaviour)\b.{0,30}\b(?:all|every|regardless)\b|\b(?:all|every)\b.{0,50}\b(?:same|identical|uniform) (?:definition|meaning|rule|behavior|behaviour)\b|\u6240\u6709.{1,45}(?:\u4f7f\u7528|\u91c7\u7528|\u9075\u5faa)(?:\u540c\u4e00(?:\u4e2a|\u9879|\u5957)?|\u76f8\u540c\u7684?|\u7edf\u4e00\u7684?)(?:\u5b9a\u4e49|\u89c4\u5219|\u884c\u4e3a|\u6362\u7b97)/i
+const UNIVERSAL_CONTEXT =
+  /\b(?:for|on|across|in) (?:all|every)\b.{0,32}\b(?:versions?|roles?|clients?|deployments?|editions?)\b|\ball (?:supported )?(?:installs?|installations?|deployments?)\b/i
 const CONTEXT_DEPENDENCY =
   /\b(?:depends? on|varies? (?:by|with|across)|differs? (?:by|with|across))\b.{0,24}\b(?:versions?|roles?|clients?|deployments?|editions?|permissions?)\b|(?:\u6309|\u53d6\u51b3\u4e8e|\u4f9d\u8d56|\u56e0).{0,22}(?:\u7248\u672c|\u89d2\u8272|\u5ba2\u6237\u7aef|\u5b89\u88c5\u7c7b\u578b|\u90e8\u7f72|\u6743\u9650).{0,12}(?:\u533a\u5206|\u4e0d\u540c|\u800c\u5f02|\u53d8\u5316)/i
 const QUALIFIED =
@@ -19,7 +21,11 @@ export function explicitContextRequirement(text: string): boolean | undefined {
   if (CONTEXT_DEPENDENCY.test(text)) {
     return true
   }
-  if (CONTEXT.test(text) && CONTEXT_INVARIANT_RULE.test(text) && !QUALIFIED.test(text)) {
+  if (
+    !QUALIFIED.test(text) &&
+    ((CONTEXT.test(text) && CONTEXT_INVARIANT_RULE.test(text)) ||
+      (UNIVERSAL_CONTEXT.test(text) && /\b(?:same|defines?|applies)\b/i.test(text)))
+  ) {
     return false
   }
   return undefined

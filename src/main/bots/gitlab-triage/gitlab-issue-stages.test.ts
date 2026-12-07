@@ -181,7 +181,18 @@ it('requires evidence for the condition and for the applicable fact before routi
       { id: 'closure_ready', status: 'waiting_for_previous_stage' }
     ]
   })
-  expect(decideGitLabIssueStages(input, { ...grounded, conditions: [] })).toMatchObject({
+  expect(
+    decideGitLabIssueStages(input, {
+      ...grounded,
+      conditions: [
+        {
+          condition: 'answerDependsOnContext',
+          applies: false,
+          evidence: { source: 'description', quote: 'Open project settings.' }
+        }
+      ]
+    })
+  ).toMatchObject({
     status: 'staged',
     routeReady: false,
     stages: [
@@ -296,7 +307,7 @@ it('blocks a stage when review rejects an exact excerpt as evidence for the requ
             ? { verdict: 'insufficient', ref: null, quote: null }
             : { verdict: 'applies', ref: 2, quote: 'Routing permissions vary by role.' }
       return prompt.phase === 'classification'
-        ? { kind: 'question', ref: 1 }
+        ? { purpose: 'clarify_rule', ref: 1, contrastRef: null }
         : { reason: '', ...proof }
     },
     input,

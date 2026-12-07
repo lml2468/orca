@@ -3,19 +3,130 @@ import {
   specifiesAcceptanceCriteria
 } from './gitlab-acceptance-evidence'
 import {
+  explicitFeatureEdgeCondition,
+  identifiesFeatureActor,
   isFeatureProposal,
+  reportsCurrentFriction,
   statesDeliveryScope,
+  statesEdgeBehavior,
+  statesFeatureOutcome,
   statesFeatureScenario,
   supportsEdgeBehavior,
   supportsFeatureProblem
 } from './gitlab-feature-evidence'
-import { diagnosticAnchor, supportsReproductionSteps } from './gitlab-issue-diagnostic-evidence'
-import { statesAnswer } from './gitlab-question-evidence'
-import { documentsAcceptedHandoff, documentsWorkaround } from './gitlab-support-evidence'
+import {
+  diagnosticAnchor,
+  identifiesAffectedSurface,
+  supportsReproductionSteps
+} from './gitlab-issue-diagnostic-evidence'
+import type { IssueExcerpt } from './gitlab-issue-evidence'
+import {
+  explicitContextRequirement,
+  identifiesRuleSource,
+  statesAnswer,
+  statesQuestion
+} from './gitlab-question-evidence'
+import {
+  confirmsNoAttempt,
+  documentsAcceptedHandoff,
+  documentsWorkaround,
+  explicitAttemptCondition,
+  reportsAttemptWithOutcome
+} from './gitlab-support-evidence'
+import type { GitLabIssueType } from './gitlab-issue-rules'
 
-type IssueEvidence = { source: string; quote: string }
+export type IssueEvidence = { source: string; quote: string }
+type IssueProof = { verdict: string; evidence: IssueEvidence }
 
 const ASPIRATION = /\b(?:(?:we|they) want|would like|hope to)\b|\u5e0c\u671b/i
+const FEATURE_FACTS: Partial<Record<string, (text: string) => boolean>> = {
+  actor: identifiesFeatureActor,
+  useCase: statesFeatureScenario,
+  problem: reportsCurrentFriction,
+  desiredOutcome: statesFeatureOutcome,
+  scope: statesDeliveryScope,
+  acceptanceCriteria: specifiesAcceptanceCriteria,
+  edgeBehavior: statesEdgeBehavior
+}
+const EXPLICIT_FACTS: Partial<Record<string, (text: string) => boolean>> = {
+  attemptedActions: (text) => reportsAttemptWithOutcome(text) || confirmsNoAttempt(text),
+  handoffRecord: documentsAcceptedHandoff,
+  answerSource: identifiesRuleSource,
+  answerRecord: (text) => identifiesRuleSource(text) && statesAnswer(text)
+}
+const CONDITIONS: Partial<Record<string, (text: string) => boolean | undefined>> = {
+  attemptsAffectDiagnosis: explicitAttemptCondition,
+  answerDependsOnContext: explicitContextRequirement,
+  relevantEdges: explicitFeatureEdgeCondition
+}
+
+function excerptEvidence({ source, text }: IssueExcerpt): IssueEvidence {
+  return { source, quote: text }
+}
+
+export function selectIssueFieldEvidence(
+  kind: GitLabIssueType,
+  field: string,
+  proof: IssueProof | null,
+  excerpts: IssueExcerpt[],
+  sources: ReadonlyMap<string, string>
+): IssueEvidence | undefined {
+  const check = (kind === 'feature' ? FEATURE_FACTS[field] : undefined) ?? EXPLICIT_FACTS[field]
+  const corroborated = (excerpt: IssueExcerpt) =>
+    supportsIssueField(field, excerptEvidence(excerpt), sources.get(excerpt.source) ?? '')
+  const explicit = check
+    ? excerpts.findLast((entry) => check(entry.text) && corroborated(entry))
+    : field === 'question' && (!proof || identifiesRuleSource(proof.evidence.quote))
+      ? excerpts.findLast(({ text }) => statesQuestion(text))
+      : field === 'affectedSurface' && !proof
+        ? excerpts.find(
+            ({ source, text }) => source === 'description' && identifiesAffectedSurface(text)
+          )
+        : undefined
+  if (explicit) {
+    return excerptEvidence(explicit)
+  }
+  if (!proof) {
+    return undefined
+  }
+  const { verdict, evidence } = proof
+  const approved =
+    field === 'acceptanceResults'
+      ? verdict === 'observed'
+      : field === 'attemptedActions'
+        ? verdict === 'performed' ||
+          (verdict === 'confirmed_none' && confirmsNoAttempt(evidence.quote))
+        : verdict === 'supported'
+  return approved && supportsIssueField(field, evidence, sources.get(evidence.source) ?? '')
+    ? evidence
+    : undefined
+}
+
+export function supportsIssueCondition(condition: string, applies: boolean, quote: string) {
+  const explicit = CONDITIONS[condition]?.(quote)
+  return explicit === undefined ? applies : explicit === applies
+}
+
+export function selectIssueConditionEvidence(
+  condition: string,
+  proof: IssueProof | null,
+  excerpts: IssueExcerpt[]
+): { applies: boolean; evidence: IssueEvidence } | undefined {
+  const check = CONDITIONS[condition]
+  const applies = excerpts.findLast(({ text }) => check?.(text) === true)
+  const excluded = excerpts.findLast(({ text }) => check?.(text) === false)
+  if (applies && excluded) {
+    return undefined
+  }
+  const explicit = applies ?? excluded
+  if (explicit) {
+    return { applies: applies !== undefined, evidence: excerptEvidence(explicit) }
+  }
+  if (proof?.verdict === 'applies') {
+    return { applies: true, evidence: proof.evidence }
+  }
+  return undefined
+}
 
 export function supportsIssueField(field: string, evidence: IssueEvidence, document: string) {
   switch (field) {

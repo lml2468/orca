@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 import { analyzeGitLabIssueStages } from '../../main/bots/gitlab-triage/gitlab-issue-extraction'
+import { modelEvidence } from '../../main/bots/gitlab-triage/gitlab-issue-evidence'
 import { gitLabIssueTemplates } from '../../main/bots/gitlab-triage/gitlab-issue-rules'
 import {
   decideGitLabIssueStages,
@@ -37,6 +39,17 @@ const conditionFields: Record<string, string> = {
   relevantEdges: 'edgeBehavior'
 }
 const recordings: Record<string, Record<string, unknown>> = replies
+const recordedPurpose = {
+  bug: 'report_defect',
+  feature: 'change_capability',
+  question: 'clarify_rule',
+  support: 'unblock_operation',
+  unknown: 'unclear'
+}
+const priorClassification = z.object({
+  kind: z.enum(['bug', 'feature', 'question', 'support', 'unknown']),
+  ref: z.number().int()
+})
 const templates = gitLabIssueTemplates()
 const policy = gitLabTriagePolicy.parse({ typeLabels: { bug: 1 } })
 const fixtures: Fixture[] = [...cases.original, ...cases.added]
@@ -92,6 +105,15 @@ for (const fixture of fixtures) {
           const { phase, kind, field, condition } = JSON.parse(messages[1].content)
           const request = [phase, kind, field ?? condition].filter(Boolean).join(':')
           expect(unused.delete(request), `recorded model reply for ${request}`).toBe(true)
+          if (phase === 'classification') {
+            // The historical recording predates separate purpose and defect-evidence keys.
+            const { kind: recorded, ref } = priorClassification.parse(snapshot[request])
+            return {
+              purpose: recordedPurpose[recorded],
+              ref,
+              contrastRef: recorded === 'bug' ? ref : null
+            }
+          }
           return snapshot[request]
         },
         input,
@@ -102,6 +124,23 @@ for (const fixture of fixtures) {
       expect(result.status === 'staged' && result.kind).toBe(fixture.kind)
       if (result.status !== 'staged') {
         return
+      }
+      const sources = new Map(
+        modelEvidence(input).documents.map(({ source, text }) => [source, text])
+      )
+      expect(sources.get(result.classificationEvidence.source)).toContain(
+        result.classificationEvidence.quote
+      )
+      for (const [field, value] of Object.entries(result.fields)) {
+        if (value.state === 'present' || value.state === 'not_applicable') {
+          expect(
+            value.evidence?.map(({ source }) => source),
+            field
+          ).toEqual(value.evidenceRefs)
+          for (const { source, quote } of value.evidence ?? []) {
+            expect(sources.get(source), field).toContain(quote)
+          }
+        }
       }
       expect(Object.fromEntries(result.stages.map(({ id, status }) => [id, status]))).toEqual(
         expected.stages

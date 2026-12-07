@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { explicitFeatureEdgeCondition, statesFeatureOutcome } from './gitlab-feature-evidence'
 import { supportsIssueField } from './gitlab-issue-field-evidence'
 import { explicitIssueIntent } from './gitlab-issue-intent'
+import { resolveIssueClassification } from './gitlab-issue-classification'
 import {
   explicitAttemptCondition,
   identifiesScopedWorkflowResource
@@ -26,6 +27,30 @@ it('anchors clear requests in their original evidence even when a note is phrase
       ?.kind
   ).toBe('support')
   expect(classify('The page returns 409 immediately after the upgrade.')).toBeUndefined()
+})
+
+it('keeps a time-bound blocked operation distinct from an evidenced product defect', () => {
+  const operation = 'We must send the signed dispatch bundle by noon.'
+  const stuck = 'This request is still pending in the approval queue.'
+  const defect = 'After the upgrade, approving any bundle removes its signature.'
+  const entries = [
+    { id: 1, source: 'description', text: operation },
+    { id: 2, source: 'description', text: stuck },
+    { id: 3, source: 'note:8', text: 'I tried submitting the bundle again.' }
+  ]
+  const report = { purpose: 'report_defect', ref: 2, contrastRef: 2 } as const
+  expect(resolveIssueClassification(report, `${operation} ${stuck}`, entries)).toEqual({
+    kind: 'support',
+    ref: 1
+  })
+  const productReport = [entries[0], { id: 2, source: 'description', text: defect }]
+  expect(resolveIssueClassification(report, `${operation} ${defect}`, productReport)).toEqual({
+    kind: 'bug',
+    ref: 2
+  })
+  expect(
+    resolveIssueClassification({ ...report, contrastRef: null }, defect, productReport).kind
+  ).toBe('unknown')
 })
 
 it('does not confuse a negated troubleshooting dependency or a scope exclusion with a positive condition', () => {

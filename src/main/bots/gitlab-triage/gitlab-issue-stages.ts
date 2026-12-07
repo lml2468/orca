@@ -5,7 +5,11 @@ import {
   observedReproductionOutcome
 } from './gitlab-issue-diagnostic-evidence'
 import { modelEvidence, type GitLabIssueStageInput } from './gitlab-issue-evidence'
-import { supportsIssueField } from './gitlab-issue-field-evidence'
+import {
+  supportsIssueCondition,
+  supportsIssueField,
+  type IssueEvidence
+} from './gitlab-issue-field-evidence'
 import { decideGitLabTriage } from '../../gitlab/triage/gitlab-triage-decision'
 import {
   GITLAB_ISSUE_RULE_VERSION,
@@ -17,7 +21,7 @@ import {
 export type { GitLabIssueStageInput } from './gitlab-issue-evidence'
 
 type FieldState = 'present' | 'missing' | 'uncertain' | 'not_applicable'
-type FieldResult = { state: FieldState; evidenceRefs: string[] }
+type FieldResult = { state: FieldState; evidenceRefs: string[]; evidence?: IssueEvidence[] }
 type Blocker = { fields: readonly string[]; state: 'missing' | 'uncertain'; condition?: string }
 type StageResult = {
   id: string
@@ -31,6 +35,7 @@ export type GitLabIssueStageDecision =
       status: 'staged'
       schemaVersion: typeof GITLAB_ISSUE_RULE_VERSION
       kind: GitLabIssueType
+      classificationEvidence: IssueEvidence
       fields: Record<string, FieldResult>
       stages: StageResult[]
       routeReady: boolean
@@ -133,6 +138,11 @@ export function decideGitLabIssueStages(
     coverage.notesOmitted ||
     coverage.truncatedNoteIds.length > 0 ||
     coverage.inaccessibleAttachments
+  const fieldWithEvidence = (state: FieldState, evidence: IssueEvidence): FieldResult => ({
+    state,
+    evidenceRefs: [evidence.source],
+    evidence: [evidence]
+  })
   const fields: Record<string, FieldResult> = Object.fromEntries(
     Object.keys(rule.fields).map((field) => [
       field,
@@ -144,7 +154,7 @@ export function decideGitLabIssueStages(
       state !== 'present' ||
       supportsIssueField(field, evidence, sources.get(evidence.source) ?? '')
     ) {
-      fields[field] = { state, evidenceRefs: [evidence.source] }
+      fields[field] = fieldWithEvidence(state, evidence)
     }
   }
   if (
@@ -153,11 +163,17 @@ export function decideGitLabIssueStages(
     fields.reproductionSteps.state === 'present'
   ) {
     const reproduction = facts.find(({ field }) => field === 'reproductionSteps')?.evidence
-    if (
-      reproduction &&
-      observedReproductionOutcome(sources.get(reproduction.source) ?? '', reproduction.quote)
-    ) {
-      fields.actualBehavior = { state: 'present', evidenceRefs: [reproduction.source] }
+    if (reproduction) {
+      const outcome = observedReproductionOutcome(
+        sources.get(reproduction.source) ?? '',
+        reproduction.quote
+      )
+      if (outcome) {
+        fields.actualBehavior = fieldWithEvidence('present', {
+          source: reproduction.source,
+          quote: outcome
+        })
+      }
     }
   }
   if (kind === 'bug' || kind === 'support') {
@@ -167,11 +183,17 @@ export function decideGitLabIssueStages(
       }
       const evidence = explicitDiagnosticEvidence(field, documents)
       if (evidence) {
-        fields[field] = { state: 'present', evidenceRefs: [evidence.source] }
+        fields[field] = fieldWithEvidence('present', evidence)
       }
     }
   }
-  const conditionById = new Map(conditions.map((condition) => [condition.condition, condition]))
+  const conditionById = new Map(
+    conditions
+      .filter(({ condition, applies, evidence }) =>
+        supportsIssueCondition(condition, applies, evidence.quote)
+      )
+      .map((condition) => [condition.condition, condition])
+  )
   const stages: StageResult[] = []
   for (const stage of rule.stages) {
     const blockers: Blocker[] = []
@@ -187,10 +209,7 @@ export function decideGitLabIssueStages(
           continue
         }
         if (!condition.applies) {
-          fields[requirement.field] = {
-            state: 'not_applicable',
-            evidenceRefs: [condition.evidence.source]
-          }
+          fields[requirement.field] = fieldWithEvidence('not_applicable', condition.evidence)
           continue
         }
       }
@@ -256,6 +275,7 @@ export function decideGitLabIssueStages(
     status: 'staged',
     schemaVersion: GITLAB_ISSUE_RULE_VERSION,
     kind,
+    classificationEvidence,
     fields,
     stages,
     routeReady,
