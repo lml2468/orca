@@ -58,7 +58,9 @@ use the project read token.
 To rotate a binding, create the replacement secret(s), re-run `bind` for the same
 project, then update the affected GitLab webhook or Host assignment. Verify the
 new credentials and revoke the old ones. A rebind preserves the hook ID and delivery
-history.
+history. If the Host still has the old consumer token, it reports
+`consumer_unauthorized` and withholds the cached decision until the binding is
+readable again.
 
 An earlier standalone volume retains project bindings and delivery IDs when upgraded.
 Rebind the project with a consumer token before reading the feed. Existing historical

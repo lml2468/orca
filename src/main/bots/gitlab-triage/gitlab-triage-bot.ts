@@ -171,8 +171,12 @@ export function startGitLabTriageBots(
         (await store.accept(config, sequence, feed.deliveries))
       )
     } catch (error) {
-      if (error instanceof ConnectorReadError && error.status === 409) {
-        await store.markFeedCheckpoint(config, sequence, 'checkpoint_mismatch')
+      if (error instanceof ConnectorReadError) {
+        if (error.status === 409) {
+          await store.markFeedCheckpoint(config, sequence, 'checkpoint_mismatch')
+        } else if (error.status === 401) {
+          await store.markFeedCheckpoint(config, sequence, 'consumer_unauthorized')
+        }
       }
       throw error
     }

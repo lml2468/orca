@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { explicitFeatureEdgeCondition, statesFeatureOutcome } from './gitlab-feature-evidence'
-import { supportsIssueField } from './gitlab-issue-field-evidence'
+import { selectIssueFieldEvidence, supportsIssueField } from './gitlab-issue-field-evidence'
 import { explicitIssueIntent } from './gitlab-issue-intent'
 import { resolveIssueClassification } from './gitlab-issue-classification'
 import {
@@ -102,4 +102,23 @@ it('distinguishes proposals, definitions and a restored workflow from other fiel
     )
   ).toBe(true)
   expect(identifiesScopedWorkflowResource('I need to publish a file for Monday.')).toBe(false)
+})
+
+it('retains a concrete question workflow when the model omits it', () => {
+  const quote = 'We want to know what the cutoff means while reconciling vendor statements.'
+  const source = 'description'
+  const excerpts = [{ id: 1, source, text: quote }]
+  expect(
+    selectIssueFieldEvidence('question', 'useCase', null, excerpts, new Map([[source, quote]]))
+  ).toEqual({ source, quote })
+  const unsupported = 'We need to check what the cutoff means.'
+  expect(
+    selectIssueFieldEvidence(
+      'question',
+      'useCase',
+      null,
+      [{ id: 1, source, text: unsupported }],
+      new Map([[source, unsupported]])
+    )
+  ).toBeUndefined()
 })

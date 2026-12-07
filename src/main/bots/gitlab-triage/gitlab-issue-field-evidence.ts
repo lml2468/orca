@@ -5,6 +5,7 @@ import {
 import {
   explicitFeatureEdgeCondition,
   identifiesFeatureActor,
+  isFeatureProposal,
   quotesFeatureProposal,
   reportsCurrentFriction,
   statesDeliveryScope,
@@ -23,7 +24,8 @@ import {
   explicitContextRequirement,
   identifiesRuleSource,
   statesAnswer,
-  statesQuestion
+  statesQuestion,
+  statesQuestionUseCase
 } from './gitlab-question-evidence'
 import {
   confirmsNoAttempt,
@@ -72,7 +74,7 @@ export function selectIssueFieldEvidence(
 ): IssueEvidence | undefined {
   const check = (kind === 'feature' ? FEATURE_FACTS[field] : undefined) ?? EXPLICIT_FACTS[field]
   const corroborated = (excerpt: IssueExcerpt) =>
-    supportsIssueField(field, excerptEvidence(excerpt), sources.get(excerpt.source) ?? '')
+    supportsIssueField(field, excerptEvidence(excerpt), sources.get(excerpt.source) ?? '', kind)
   const explicit = check
     ? excerpts.findLast((entry) => check(entry.text) && corroborated(entry))
     : field === 'question' && (!proof || identifiesRuleSource(proof.evidence.quote))
@@ -85,20 +87,29 @@ export function selectIssueFieldEvidence(
   if (explicit) {
     return excerptEvidence(explicit)
   }
-  if (!proof) {
-    return undefined
+  if (proof) {
+    const { verdict, evidence } = proof
+    const approved =
+      field === 'acceptanceResults'
+        ? verdict === 'observed'
+        : field === 'attemptedActions'
+          ? verdict === 'performed' ||
+            (verdict === 'confirmed_none' && confirmsNoAttempt(evidence.quote))
+          : verdict === 'supported'
+    if (approved && supportsIssueField(field, evidence, sources.get(evidence.source) ?? '', kind)) {
+      return evidence
+    }
   }
-  const { verdict, evidence } = proof
-  const approved =
-    field === 'acceptanceResults'
-      ? verdict === 'observed'
-      : field === 'attemptedActions'
-        ? verdict === 'performed' ||
-          (verdict === 'confirmed_none' && confirmsNoAttempt(evidence.quote))
-        : verdict === 'supported'
-  return approved && supportsIssueField(field, evidence, sources.get(evidence.source) ?? '')
-    ? evidence
-    : undefined
+  const scenario =
+    kind === 'question' && field === 'useCase'
+      ? excerpts.find(
+          (entry) =>
+            entry.source === 'description' &&
+            statesQuestionUseCase(entry.text) &&
+            corroborated(entry)
+        )
+      : undefined
+  return scenario && excerptEvidence(scenario)
 }
 
 export function supportsIssueCondition(condition: string, applies: boolean, quote: string) {
@@ -127,7 +138,12 @@ export function selectIssueConditionEvidence(
   return undefined
 }
 
-export function supportsIssueField(field: string, evidence: IssueEvidence, document: string) {
+export function supportsIssueField(
+  field: string,
+  evidence: IssueEvidence,
+  document: string,
+  kind?: GitLabIssueType
+) {
   switch (field) {
     case 'correlationId':
     case 'diagnosticWindow':
@@ -142,7 +158,9 @@ export function supportsIssueField(field: string, evidence: IssueEvidence, docum
         reportsCurrentFriction(evidence.quote) || !quotesFeatureProposal(evidence.quote, document)
       )
     case 'useCase':
-      return !quotesFeatureProposal(evidence.quote, document)
+      return kind === 'question'
+        ? !isFeatureProposal(evidence.quote) || statesQuestionUseCase(evidence.quote)
+        : !quotesFeatureProposal(evidence.quote, document)
     case 'mainFlow':
       return (
         !quotesFeatureProposal(evidence.quote, document) &&

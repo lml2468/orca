@@ -39,6 +39,13 @@ export function statesQuestion(text: string): boolean {
   return EXPLICIT_QUESTION.test(text)
 }
 
+const QUESTION_WORKFLOW =
+  /\b(?:while|when)\s+(?:(?:i|we|they)\s+)?(?:review(?:ing)?|compar(?:e|ing)|reconcil(?:e|ing)|audit(?:ing)?|prepar(?:e|ing)|process(?:ing)?|migrat(?:e|ing)|read(?:ing)?|export(?:ing)?)\s+(?:(?:a|an|the|our)\s+)?[a-z0-9][\w-]+\b|\u5728[^\u3002\uff1f\uff01\uff0c]{0,24}(?:\u6838\u5bf9|\u67e5\u770b|\u6bd4\u8f83|\u5bf9\u8d26|\u5ba1\u6838|\u5904\u7406|\u5bfc\u51fa)[^\u3002\uff1f\uff01\uff0c]{2,40}(?:\u65f6|\u671f\u95f4|\u8fc7\u7a0b\u4e2d)/i
+
+export function statesQuestionUseCase(text: string): boolean {
+  return QUESTION_WORKFLOW.test(text)
+}
+
 const ANSWER_STATEMENT =
   /\b\d+(?:[.,]\d+)?\s*[\w%]+\s*=\s*\d|\b(?:can(?:not)?|can't|must|is allowed to|is permitted to)\s+(?:open|view|read|change|edit|modify|use|access|convert|export|delete|create|configure|run|be opened|be changed)\b|\bdefines?\s+[\w+-]+(?:\s+[\w+-]+){0,3}\s+as\s+(?!whether\b)\S|\b(?:opens? directly|requires? conversion|(?:is|are) (?:not )?(?:supported|allowed|permitted))\b|(?:\u53ea\u80fd\u67e5\u770b|\u4e0d\u80fd\u6267\u884c\u6062\u590d)|(?:\u53ef\u4ee5|\u4e0d\u80fd|\u4e0d\u5141\u8bb8|\u5141\u8bb8|\u5fc5\u987b|\u652f\u6301|\u4e0d\u652f\u6301)(?:\u6253\u5f00|\u67e5\u770b|\u4fee\u6539|\u7f16\u8f91|\u8f6c\u6362|\u8bbf\u95ee|\u4f7f\u7528|\u5bfc\u51fa|\u8bbe\u7f6e)/i
 const UNANSWERED =

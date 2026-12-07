@@ -21,6 +21,9 @@ it('persists accepted work across restart and prevents retried older events from
     expect(() => worker.accept(assignment, 0, [delivery(2, 1), delivery(1, 1)])).toThrow()
     expect(worker.nextDelivery(assignment, 0)).toBeNull()
     expect(worker.cursor(assignment)).toBe(0)
+    worker.markFeedCheckpoint(assignment, 0, 'consumer_unauthorized')
+    expect(worker.deliveryStatus(assignment).feedError).toBe('consumer_unauthorized')
+    worker.markFeedCheckpoint(assignment, 0, null)
     const batch = [delivery(1, 1), delivery(2, 1), delivery(3, 2)]
     expect(worker.accept(assignment, 0, batch)).toBe(true)
     expect(otherWorker.accept(assignment, 0, batch)).toBe(false)

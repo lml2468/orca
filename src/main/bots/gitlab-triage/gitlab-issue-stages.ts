@@ -153,7 +153,7 @@ export function decideGitLabIssueStages(
   for (const { field, state, evidence } of facts) {
     if (
       state !== 'present' ||
-      supportsIssueField(field, evidence, sources.get(evidence.source) ?? '')
+      supportsIssueField(field, evidence, sources.get(evidence.source) ?? '', kind)
     ) {
       fields[field] = fieldWithEvidence(state, evidence)
     }

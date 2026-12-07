@@ -25,6 +25,12 @@ export function markFeedCheckpoint(
   sequence: number,
   error: string | null
 ) {
+  if (sequence === 0 && error !== null) {
+    db.prepare(`
+      INSERT INTO gitlab_bot_cursors (bot_id, hook_id, sequence, feed_error)
+      VALUES (?, ?, 0, ?) ON CONFLICT (bot_id, hook_id) DO NOTHING
+    `).run(botId, hookId, error)
+  }
   db.prepare(`
     UPDATE gitlab_bot_cursors SET feed_error = ?
     WHERE bot_id = ? AND hook_id = ? AND sequence = ? AND feed_error IS NOT ?
