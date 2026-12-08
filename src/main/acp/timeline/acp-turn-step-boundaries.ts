@@ -11,11 +11,13 @@ import type {
   ProviderTimelineJoin
 } from '../../native-chat/agent-session-timeline/provider-timeline-event'
 import type { SessionUpdate } from '../generated/acp-protocol.generated'
-import type { AcpTurnMessages } from './acp-turn-messages'
+import { ACP_ANONYMOUS_TEXT_STREAM, type AcpTurnMessages } from './acp-turn-messages'
 
 type StepState = {
-  phase: 'idle' | 'replying' | 'reply-ended'
+  phase: 'idle' | 'replying' | 'reply-ended' | 'wakeup-after-reply'
   boundaries: number
+  /** The model step has streamed text and not yet reported usage or requested a tool. */
+  streaming: boolean
 }
 
 export class AcpTurnStepBoundaries {
@@ -47,7 +49,7 @@ export class AcpTurnStepBoundaries {
       ? [{ type: 'text.close', item: { id: closed }, join }]
       : numbered
         ? []
-        : [{ type: 'text.close', item: { stream: 'agent_message_chunk' }, join }]
+        : [{ type: 'text.close', item: { stream: ACP_ANONYMOUS_TEXT_STREAM }, join }]
     return [
       ...close,
       {
@@ -71,11 +73,29 @@ export class AcpTurnStepBoundaries {
     }
     let state = this.turns.get(turn)
     if (!state) {
-      state = { phase: 'idle', boundaries: 0 }
+      state = { phase: 'idle', boundaries: 0, streaming: false }
       this.turns.set(turn, state)
     }
-    const ended = state.phase === 'reply-ended'
+    if (
+      update.sessionUpdate === 'agent_message_chunk' ||
+      update.sessionUpdate === 'agent_thought_chunk'
+    ) {
+      state.streaming = true
+    } else if (update.sessionUpdate === 'usage_update' || update.sessionUpdate === 'tool_call') {
+      state.streaming = false
+    }
+    const ended = state.phase === 'reply-ended' || state.phase === 'wakeup-after-reply'
+    if (update.sessionUpdate === 'user_message_chunk') {
+      // A wakeup user/system message ends the prior reply step, so any following tool call opens a new step.
+      if (state.phase === 'replying' || state.phase === 'reply-ended') {
+        state.phase = 'wakeup-after-reply'
+      }
+      return null
+    }
     if (update.sessionUpdate === 'tool_call') {
+      if (state.phase === 'wakeup-after-reply') {
+        return this.bound(state, 'idle')
+      }
       // Tool calls directly after usage_update belong to that same step (pre-tool narration).
       state.phase = 'idle'
       return null
@@ -102,6 +122,11 @@ export class AcpTurnStepBoundaries {
       state.phase = 'replying'
     }
     return null
+  }
+
+  /** True while the turn's current model step is still streaming its reasoning or reply. */
+  streaming(turn: string): boolean {
+    return this.turns.get(turn)?.streaming === true
   }
 
   private bound(state: StepState, phase: StepState['phase']): number {
