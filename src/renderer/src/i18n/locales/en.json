@@ -32983,7 +32983,7 @@
       "keepToken": "Leave blank to keep the current token",
       "tokenPlaceholder": "bf_…",
       "groupUsers": "Authorized Octo group user IDs",
-      "groupUsersHelp": "Only the bot owner can use direct messages. The owner and the users listed here can run the Orca bot by mentioning it in their shared Octo groups and topics. Separate IDs with commas.",
+      "groupUsersHelp": "Only the bot owner can use direct messages. The owner and the users listed here can run the Orca bot (with Full access tool execution by default) by mentioning it in their shared Octo groups and topics. Separate IDs with commas.",
       "save": "Save connection",
       "cancel": "Cancel",
       "edit": "Edit connection",

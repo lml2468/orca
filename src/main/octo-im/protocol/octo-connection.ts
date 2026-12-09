@@ -1,8 +1,17 @@
+// Maintains one Octo bot's WuKong WebSocket + /v1/bot/events long-polling loop with at-least-once event acking.
 import { setTimeout as delay } from 'node:timers/promises'
-import type { OctoBindingView } from '../../shared/bots/octo-connector'
+import type { OctoBindingView } from '../../../shared/bots/octo-connector'
+import type { OctoBinding, OctoInbox } from '../inbox/octo-inbox-ops'
+import { WukongConnection } from '../wukong/wukong-connection'
 import { OctoApi, OctoHttpError } from './octo-api'
+import {
+  isOctoWsBotEventFrame,
+  parseOctoEventCardAction,
+  parseOctoWsCardAction,
+  type OctoCardAction
+} from './octo-card-wire'
 import { connectionFailure } from './octo-connection-error'
-import type { OctoBinding, OctoInbox } from './octo-inbox-ops'
+import { recoverOctoBotEvents } from './octo-event-recovery'
 import {
   fromOctoEvent,
   normalizeOctoMessage,
@@ -10,13 +19,13 @@ import {
   type OctoMessage
 } from './octo-messages'
 import { registerBot } from './octo-registration'
-import { WukongConnection } from './wukong-connection'
 
 export const OCTO_REQUEST_LIFETIME = 24 * 60 * 60
-const RECOVERY_PAGES = 20
 const BOT_HEARTBEAT_MS = 30_000
+const BOT_EVENT_LONG_POLL_SECONDS = 25
 
 export type OctoConnectionState = OctoBindingView['connection']
+export type OctoCardActionOutcome = 'settled' | 'ignored' | 'retry_later'
 
 export function octoEligible(
   binding: OctoBinding,
@@ -30,7 +39,6 @@ export function octoEligible(
   ) {
     return false
   }
-
   const group = octoParentGroup(message)
   const isOwner = message.from === binding.ownerUid
   if (group === null) {
@@ -46,6 +54,10 @@ type OctoConnectionDeps = {
   isActive: () => boolean
   onReady: () => void
   onState: (state: OctoConnectionState) => void
+  onCardAction?: (
+    connection: OctoConnection,
+    action: OctoCardAction
+  ) => Promise<OctoCardActionOutcome> | OctoCardActionOutcome
 }
 
 export class OctoConnection {
@@ -87,33 +99,87 @@ export class OctoConnection {
     return this.deps.inbox.take(this.binding, message, octoEligible(this.binding, message))
   }
 
-  private async recover(signal: AbortSignal): Promise<void> {
-    for (let pass = 0; pass < 2; pass++) {
-      let cursor = 0
-      for (let page = 0; ; page++) {
-        signal.throwIfAborted()
-        const events = await this.api.events(cursor, signal)
-        for (const event of events) {
+  private async dispatchCardAction(action: OctoCardAction): Promise<OctoCardActionOutcome> {
+    if (!this.deps.onCardAction) {
+      return 'ignored'
+    }
+    try {
+      return await this.deps.onCardAction(this, action)
+    } catch {
+      return 'retry_later'
+    }
+  }
+
+  private async pollEvents(initialCursor: number, signal: AbortSignal): Promise<void> {
+    let cursor = initialCursor
+    let failures = 0
+    while (!signal.aborted && this.deps.isActive()) {
+      const startedAt = Date.now()
+      try {
+        const events = await this.api.events(cursor, signal, BOT_EVENT_LONG_POLL_SECONDS)
+        const ordered = [...events].sort((a, b) => a.event_id - b.event_id)
+        let deferredFloor: number | null = null
+        for (const event of ordered) {
           signal.throwIfAborted()
           if (event.event_id <= cursor) {
             continue
           }
-          cursor = event.event_id
-          if (event.message === undefined) {
+          if (event.message !== undefined) {
+            const message = fromOctoEvent(event.message, this.binding.robotId)
+            if (message) {
+              await this.take(message)
+              if (this.canDispatch) {
+                this.deps.onReady()
+              }
+            } else {
+              await this.deps.inbox.ignoreEvent(this.binding.id, event.event_id)
+            }
+            await this.api.ack(event.event_id, signal).catch(() => undefined)
+            if (deferredFloor === null) {
+              cursor = event.event_id
+            }
             continue
           }
-          const message = fromOctoEvent(event.message, this.binding.robotId)
-          await (message
-            ? this.take(message)
-            : this.deps.inbox.ignoreEvent(this.binding.id, event.event_id))
-          await this.api.ack(event.event_id, signal)
+          const action = parseOctoEventCardAction(event)
+          if (action) {
+            const outcome = await this.dispatchCardAction(action)
+            if (outcome === 'retry_later') {
+              // Keep cursor before the first unacked event so the next poll replays it.
+              deferredFloor ??= event.event_id - 1
+              continue
+            }
+            await this.api.ack(event.event_id, signal).catch(() => undefined)
+          }
+          if (deferredFloor === null) {
+            cursor = event.event_id
+          }
         }
-        if (events.length < 50) {
-          break
+        if (deferredFloor !== null) {
+          cursor = Math.max(0, deferredFloor)
+          await delay(1_500, undefined, { signal, ref: false })
         }
-        if (page % RECOVERY_PAGES === RECOVERY_PAGES - 1) {
-          await delay(250, undefined, { signal })
+        failures = 0
+        if (ordered.length === 0 && Date.now() - startedAt < 500) {
+          await delay(2_000, undefined, { signal, ref: false })
         }
+      } catch (error) {
+        if (signal.aborted) {
+          return
+        }
+        if (error instanceof OctoHttpError) {
+          if (error.status === 401) {
+            throw error
+          }
+          if (error.status === 404 || error.status === 410) {
+            return
+          }
+        }
+        const retryAfter = error instanceof OctoHttpError ? error.retryAfterMs : 0
+        const backoff = Math.min(30_000, 2_000 * 2 ** Math.min(failures++, 4))
+        await delay(Math.min(2 ** 31 - 1, Math.max(retryAfter, backoff)), undefined, {
+          signal,
+          ref: false
+        })
       }
     }
   }
@@ -147,6 +213,13 @@ export class OctoConnection {
           if (signal.aborted || !this.deps.isActive()) {
             return false
           }
+          if (isOctoWsBotEventFrame(raw)) {
+            const action = parseOctoWsCardAction(raw, this.binding.robotId, this.binding.spaceId)
+            if (action && this.canDispatch) {
+              await this.dispatchCardAction(action)
+            }
+            return !signal.aborted && this.deps.isActive()
+          }
           const message = normalizeOctoMessage(raw, this.binding.robotId)
           if (message) {
             await this.take(message)
@@ -166,13 +239,32 @@ export class OctoConnection {
         }
         await this.socket.connect(registration)
         this.deps.onState('recovering')
-        await this.recover(signal)
+        const recovered = await recoverOctoBotEvents({
+          api: this.api,
+          binding: this.binding,
+          inbox: this.deps.inbox,
+          take: (msg) => this.take(msg),
+          signal
+        })
         signal.throwIfAborted()
         this.readySignal = signal
         failures = 0
         this.deps.onState('connected')
         this.deps.onReady()
-        await this.heartbeat(signal)
+        let pollCursor = recovered.cursor
+        for (const { eventId, action } of recovered.actions) {
+          if (signal.aborted || !this.canDispatch) {
+            pollCursor = Math.min(pollCursor, Math.max(0, eventId - 1))
+            break
+          }
+          const outcome = await this.dispatchCardAction(action)
+          if (outcome === 'retry_later') {
+            pollCursor = Math.min(pollCursor, Math.max(0, eventId - 1))
+            continue
+          }
+          await this.api.ack(eventId, signal).catch(() => undefined)
+        }
+        await Promise.all([this.heartbeat(signal), this.pollEvents(pollCursor, signal)])
       } catch (error) {
         if (this.signal.aborted) {
           return

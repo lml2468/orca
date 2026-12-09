@@ -10,7 +10,10 @@ import {
   type ConnectorAnswer
 } from '../../shared/connectors/connector-cloud-contract'
 import { readAgentJournalTurn } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import { agentSessionPromptQuestions } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
+import {
+  agentSessionPromptQuestions,
+  type AgentSessionQuestionAnswer
+} from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import { refusalOf } from './external-conversation-chain'
 import {
   callerFor,
@@ -163,27 +166,23 @@ function answerFields(item: AgentJournalRenderItem, answer: ConnectorAnswer) {
     : null
 }
 
-export async function answerChatPrompt(
-  chat: ConversationChat | null,
+export type ChatPromptMutationPayload =
+  | { kind: 'approval'; fields: { itemId: string; expectedRevision: number; optionId: string } }
+  | {
+      kind: 'question'
+      fields: { itemId: string; expectedRevision: number; answers: AgentSessionQuestionAnswer[] }
+    }
+
+export async function submitChatPromptMutation(
+  chat: ConversationChat,
   link: ExternalConversationLink,
-  answer: { promptId: string; signal: AbortSignal } & ConnectorAnswer
+  payload: ChatPromptMutationPayload,
+  signal: AbortSignal
 ): Promise<Delivery> {
-  const work = await chat?.currentWork(link.sessionId)
-  const item = work?.actionablePrompts().find(({ itemId }) => itemId === answer.promptId)
-  if (!chat || !item) {
-    return refused('prompt_not_pending')
-  }
-  if (answer.text === undefined && item.body.kind !== 'approval' && !buttonQuestion(item)) {
-    return refused('prompt_unsupported')
-  }
-  const answering = answerFields(item, answer)
-  if (!answering) {
-    return refused('option_not_offered')
-  }
-  const { kind, fields } = answering
+  const { kind, fields } = payload
   const mutation = envelope(chat, link, `agentSession.respondTo:${kind}`, fields)
-  if (!mutation || answer.signal.aborted) {
-    return refused(mutation ? refusalOf(answer.signal) : 'agent_not_reachable')
+  if (!mutation || signal.aborted) {
+    return refused(mutation ? refusalOf(signal) : 'agent_not_reachable')
   }
   try {
     const result = await chat.respondToPrompt(callerFor(link), {
@@ -203,6 +202,26 @@ export async function answerChatPrompt(
   } catch {
     return { outcome: 'unknown', reason: 'writer_failed' }
   }
+}
+
+export async function answerChatPrompt(
+  chat: ConversationChat | null,
+  link: ExternalConversationLink,
+  answer: { promptId: string; signal: AbortSignal } & ConnectorAnswer
+): Promise<Delivery> {
+  const work = await chat?.currentWork(link.sessionId)
+  const item = work?.actionablePrompts().find(({ itemId }) => itemId === answer.promptId)
+  if (!chat || !item) {
+    return refused('prompt_not_pending')
+  }
+  if (answer.text === undefined && item.body.kind !== 'approval' && !buttonQuestion(item)) {
+    return refused('prompt_unsupported')
+  }
+  const answering = answerFields(item, answer)
+  if (!answering) {
+    return refused('option_not_offered')
+  }
+  return submitChatPromptMutation(chat, link, answering, answer.signal)
 }
 
 export function chatPromptFacts(chats: ConversationChatHost | undefined) {

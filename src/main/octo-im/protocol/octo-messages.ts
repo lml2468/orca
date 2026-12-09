@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import type { ImMessage } from './wukong-connection'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import type { ImMessage } from '../wukong/wukong-connection'
 
 const withinId = lazyZodSchema(() => z.string().trim().min(1).max(256))
 const decimalId = lazyZodSchema(() =>
@@ -26,7 +26,12 @@ const events = lazyZodSchema(() =>
   z.object({
     status: z.literal(1),
     results: z.array(
-      z.object({ event_id: z.number().int().positive(), message: z.unknown().optional() })
+      z.object({
+        event_id: z.number().int().positive(),
+        message: z.unknown().optional(),
+        event_type: z.string().optional(),
+        event_data: z.record(z.string(), z.unknown()).optional()
+      })
     )
   })
 )

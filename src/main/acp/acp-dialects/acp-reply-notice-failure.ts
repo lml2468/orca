@@ -24,7 +24,12 @@ export function acpReplyNoticeFailure(
   readable?: (
     notice: string
   ) =>
-    | Partial<Pick<AcpTurnEnding, 'failureDetail' | 'failureFrame' | 'stopReason' | 'usageLimit'>>
+    | Partial<
+        Pick<
+          AcpTurnEnding,
+          'failureDetail' | 'failureFrame' | 'stopReason' | 'usageLimit' | 'failureCause'
+        >
+      >
     | undefined,
   options?: { provisional?: boolean; unkeyedOnly?: boolean }
 ): AcpDialectNotification | undefined {

@@ -6,8 +6,8 @@ import { callBotItemsOp, isBotItemsOp } from '../bot-items-ops'
 import { BotItemsStore } from '../bot-items-store'
 import { callBotWorkOp, isBotWorkOp } from '../bot-work-ops'
 import { BotWorkStore } from '../bot-work-store'
-import { OctoInboxStore } from '../../octo-im/octo-inbox-store'
-import { callOctoInboxOp, isOctoInboxOp } from '../../octo-im/octo-inbox-ops'
+import { OctoInboxStore } from '../../octo-im/inbox/octo-inbox-store'
+import { callOctoInboxOp, isOctoInboxOp } from '../../octo-im/inbox/octo-inbox-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,

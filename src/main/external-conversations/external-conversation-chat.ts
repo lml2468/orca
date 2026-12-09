@@ -7,6 +7,11 @@ import {
   type EndedChatTurn
 } from './external-conversation-ended-turn'
 export type { EndedChatTurn } from './external-conversation-ended-turn'
+import {
+  AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
+  newChatPermissionMode,
+  type AgentChatPermissionMode
+} from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentJournalTurnOutcome } from '../../shared/agent-status/lifecycle/agent-turn-outcome'
 import { computeAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { AgentSessionMutationEnvelope } from '../../shared/agent-session/agent-session-wire'
@@ -40,7 +45,12 @@ export type ConversationChat = StructuredAgentTurnHost &
     | 'publishedWork'
     | 'conversation'
   > & {
-    deps: { store: { getConversation(sessionId: string): { currentFence: number } | null } }
+    setOption?: StructuredAgentSessionHost['setOption']
+    deps: {
+      store: {
+        getConversation(sessionId: string): { currentFence: number; permissionMode?: string } | null
+      }
+    }
   }
 
 /** The native-chat host is installed lazily and can be replaced, so readers follow it. */
@@ -176,7 +186,7 @@ export function callerFor(link: Pick<ExternalConversationLink, 'sessionId'>): {
 }
 
 export function envelope(
-  chat: ConversationChat,
+  chat: Pick<ConversationChat, 'deps'>,
   link: Pick<ExternalConversationLink, 'sessionId'>,
   method: string,
   fields: Record<string, unknown>
@@ -226,4 +236,42 @@ export async function stopChat(
   } catch {
     return { outcome: 'unknown', reason: 'writer_failed' }
   }
+}
+
+export type ReconcilablePermissionChat = Pick<ConversationChat, 'deps'> & {
+  setOption?: (...args: Parameters<NonNullable<ConversationChat['setOption']>>) => Promise<unknown>
+}
+
+export async function reconcileChatPermissionMode(
+  chats: { ensure: () => Promise<ReconcilablePermissionChat | null> } | undefined,
+  session: Pick<ExternalConversationLink, 'sessionId' | 'agent'>,
+  targetMode: AgentChatPermissionMode | undefined
+): Promise<boolean> {
+  const desired = targetMode ? newChatPermissionMode(session.agent, targetMode) : null
+  if (!desired || !chats) {
+    return false
+  }
+  const chat = await chats.ensure()
+  if (!chat?.setOption) {
+    return false
+  }
+  const record = chat.deps.store.getConversation(session.sessionId)
+  if (!record) {
+    return false
+  }
+  if (record.permissionMode === desired) {
+    return true
+  }
+  const fields = { key: AGENT_CHAT_PERMISSION_MODE_OPTION_ID, value: desired }
+  const mutation = envelope(chat, session, 'agentSession.setOption', fields)
+  if (!mutation) {
+    return false
+  }
+  const applied = await chat
+    .setOption(callerFor(session), { ...fields, envelope: mutation })
+    .then((res) =>
+      typeof res === 'object' && res !== null && 'ok' in res ? Boolean(res.ok) : true
+    )
+    .catch(() => false)
+  return applied
 }

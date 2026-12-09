@@ -41,8 +41,9 @@ export function structuredAgentSessionTurnFailure(
   turnItemId: string
 ): AgentSessionFailureFact | undefined {
   for (const body of turnStatusRows(items, turnItemId)) {
-    if (body.failure && body.failure.kind !== 'providerRetrying') {
-      return readAgentSessionFailureFact(body.failure)
+    const typedFailure = body.failure ?? body.providerFailure
+    if (typedFailure && typedFailure.kind !== 'providerRetrying') {
+      return readAgentSessionFailureFact(typedFailure)
     }
   }
   return undefined

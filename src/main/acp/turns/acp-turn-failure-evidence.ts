@@ -1,6 +1,6 @@
 import { providerDiagnostic } from '../../../shared/agent-session/failures/agent-session-failure'
 import type { AgentSessionUsageLimit } from '../../../shared/agent-session/failures/agent-session-usage-limit'
-import type { AcpTurnEnding } from '../acp-dialects/acp-dialect'
+import type { AcpProviderFailureCause, AcpTurnEnding } from '../acp-dialects/acp-dialect'
 
 const FAILED_STOP_REASONS = ['error', 'rate_limit']
 
@@ -17,6 +17,7 @@ export type AcpTurnFailureReport = Pick<
   | 'modelNotSelected'
   | 'usageLimit'
   | 'providerFailure'
+  | 'failureCause'
 >
 
 export type AcpTurnFailureEvidence = {
@@ -28,6 +29,7 @@ export type AcpTurnFailureEvidence = {
   usageLimited: boolean
   providerFailure: boolean
   usageLimit?: AgentSessionUsageLimit
+  failureCause?: AcpProviderFailureCause
 }
 
 /** Keep the first diagnostic and established causes when a later RPC error is generic. */
@@ -40,7 +42,8 @@ export function mergeAcpTurnFailureEvidence(
     notSignedIn,
     modelNotSelected,
     usageLimit,
-    providerFailure
+    providerFailure,
+    failureCause
   }: AcpTurnFailureReport
 ): AcpTurnFailureEvidence {
   const authenticationRequired = notSignedIn === true || previous?.notSignedIn === true
@@ -61,7 +64,10 @@ export function mergeAcpTurnFailureEvidence(
     usageLimited:
       !authenticationRequired && (stopReason === 'rate_limit' || previous?.usageLimited === true),
     providerFailure: providerFailure === true || previous?.providerFailure === true,
-    usageLimit: usageLimit ?? previous?.usageLimit
+    usageLimit: usageLimit ?? previous?.usageLimit,
+    ...((failureCause ?? previous?.failureCause)
+      ? { failureCause: failureCause ?? previous?.failureCause }
+      : {})
   }
 }
 
@@ -71,6 +77,7 @@ export function acpProviderFailed(evidence: AcpTurnFailureEvidence): boolean {
     evidence.notSignedIn ||
     evidence.modelNotSelected === true ||
     evidence.usageLimited ||
-    evidence.providerFailure
+    evidence.providerFailure ||
+    evidence.failureCause !== undefined
   )
 }

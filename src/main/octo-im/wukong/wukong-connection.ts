@@ -3,8 +3,13 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto'
 import { wukongSessionKey, decodeWukongPayload } from './wukong-crypto'
 import WebSocket from 'ws'
 import { Reader, Writer, frame, LIMIT } from './wukong-packet'
-import type { BotRegistration } from './octo-registration'
-import { ImConnectionError, wukongConnectionFailure } from './octo-connection-error'
+import { ImConnectionError, wukongConnectionFailure } from './wukong-error'
+
+export type WukongSessionEndpoint = {
+  robot_id: string
+  im_token: string
+  ws_url: string
+}
 
 export type ImMessage = {
   messageId: string
@@ -33,7 +38,7 @@ export class WukongConnection {
   get connected(): boolean {
     return this.#ready && this.#socket?.readyState === WebSocket.OPEN
   }
-  async connect(registration: BotRegistration): Promise<void> {
+  async connect(registration: WukongSessionEndpoint): Promise<void> {
     if (this.#socket) {
       throw new Error('IM_ALREADY_CONNECTED')
     }

@@ -164,7 +164,7 @@ export function OctoConnectorCard({ api, botId }: { api: OctoConnectorApi; botId
             <p id={`${id}-group-users-help`} className="text-xs text-muted-foreground">
               {t(
                 'bots.octo.groupUsersHelp',
-                'Only the bot owner can use direct messages. The owner and the users listed here can run the Orca bot by mentioning it in their shared Octo groups and topics. Separate IDs with commas.'
+                'Only the bot owner can use direct messages. The owner and the users listed here can run the Orca bot (with Full access tool execution by default) by mentioning it in their shared Octo groups and topics. Separate IDs with commas.'
               )}
             </p>
           </div>

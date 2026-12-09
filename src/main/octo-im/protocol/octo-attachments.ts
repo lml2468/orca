@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { detectImageFileSignature } from '../../shared/file-content/image-file-signature'
-import { hostAddresses, systemAddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
-import { fetchWithPinnedAddresses } from '../host/pinned-address-fetch'
-import { isPublicIpAddress } from '../network/public-ip-address'
-import { getAgentSessionAttachmentStore } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { detectImageFileSignature } from '../../../shared/file-content/image-file-signature'
+import { hostAddresses, systemAddressLookup } from '../../bots/tool-oauth/oauth-endpoint-address'
+import { fetchWithPinnedAddresses } from '../../host/pinned-address-fetch'
+import { isPublicIpAddress } from '../../network/public-ip-address'
+import { getAgentSessionAttachmentStore } from '../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BYTES = 64 * 1024

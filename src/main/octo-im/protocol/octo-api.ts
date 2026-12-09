@@ -1,8 +1,20 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { readOctoBody, storeOctoImages, uploadOctoAttachment } from './octo-attachments'
+import {
+  DISABLED_OCTO_CARD_CAPABILITIES,
+  parseOctoCardCapabilities,
+  type OctoCardCapabilities,
+  type OctoCardTemplateRef
+} from './octo-card-profile'
 import { parseOctoEvents, parseOctoJson, type OctoQuoteSource } from './octo-messages'
 import { parseRetryAfterMs } from './octo-retry-after'
+
+export type {
+  OctoCardCapabilities,
+  OctoCardTemplateRef,
+  OctoReasoningTemplateCapability
+} from './octo-card-profile'
 
 const uid = lazyZodSchema(() => z.string().min(1).max(256))
 const principal = lazyZodSchema(() =>
@@ -22,6 +34,8 @@ const receipt = lazyZodSchema(() =>
   })
 )
 
+const CARD_PROFILE_CACHE_TTL_MS = 300_000
+
 export class OctoHttpError extends Error {
   constructor(
     readonly status: number,
@@ -34,6 +48,19 @@ export class OctoHttpError extends Error {
 export type OctoReply =
   | { type: 1; content: string; reply?: OctoQuoteSource & { from_name: string } }
   | { type: 8; url: string; name: string; size: number }
+  | {
+      type: 17
+      profile: 'octo/v2'
+      card_version: '1.5'
+      card: Record<string, unknown>
+      card_seq: 1
+    }
+  | {
+      type: 17
+      template_ref: OctoCardTemplateRef
+      state: string
+      data: Record<string, unknown>
+    }
 
 export function octoApiUrl(value: string): string {
   const url = new URL(value.trim())
@@ -51,13 +78,21 @@ export function octoApiUrl(value: string): string {
 }
 
 export class OctoApi {
+  private cachedProfile: { expiresAt: number; value: OctoCardCapabilities } | null = null
+
   constructor(
     readonly base: string,
     private readonly token: string,
     private readonly spaceId?: string
   ) {}
 
-  private async request(path: string, signal: AbortSignal, body?: unknown, size = 1024 * 1024) {
+  private async request(
+    path: string,
+    signal: AbortSignal,
+    body?: unknown,
+    size = 1024 * 1024,
+    timeoutMs = 15_000
+  ) {
     const response = await fetch(this.base + path, {
       method: body === undefined ? 'GET' : 'POST',
       redirect: 'error',
@@ -67,7 +102,7 @@ export class OctoApi {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
     })
     if (!response.ok) {
       await response.body?.cancel()
@@ -86,9 +121,17 @@ export class OctoApi {
     )
   }
 
-  async events(cursor: number, signal: AbortSignal) {
+  async events(cursor: number, signal: AbortSignal, waitSeconds = 0) {
+    const wait = waitSeconds > 0 ? Math.min(30, Math.floor(waitSeconds)) : 0
+    const timeoutMs = wait > 0 ? wait * 1000 + 10_000 : 15_000
     return parseOctoEvents(
-      await this.request('/v1/bot/events', signal, { event_id: cursor, limit: 50 }, 8 * 1024 * 1024)
+      await this.request(
+        '/v1/bot/events',
+        signal,
+        { event_id: cursor, limit: 50, ...(wait > 0 ? { wait } : {}) },
+        8 * 1024 * 1024,
+        timeoutMs
+      )
     )
   }
 
@@ -184,6 +227,74 @@ export class OctoApi {
       client_msg_no: effect
     })
     return String(receipt.parse(value).message_id)
+  }
+
+  async cardCapabilities(signal: AbortSignal): Promise<OctoCardCapabilities> {
+    if (this.cachedProfile && this.cachedProfile.expiresAt > Date.now()) {
+      return this.cachedProfile.value
+    }
+    try {
+      const raw = await this.request('/v1/bot/card/profile', signal)
+      const value = parseOctoCardCapabilities(raw)
+      this.cachedProfile = { expiresAt: Date.now() + CARD_PROFILE_CACHE_TTL_MS, value }
+      return value
+    } catch (error) {
+      if (error instanceof OctoHttpError && error.status === 404) {
+        this.cachedProfile = {
+          expiresAt: Date.now() + CARD_PROFILE_CACHE_TTL_MS,
+          value: DISABLED_OCTO_CARD_CAPABILITIES
+        }
+        return DISABLED_OCTO_CARD_CAPABILITIES
+      }
+      throw error
+    }
+  }
+
+  async editInteractiveCard(
+    channelType: number,
+    channelId: string,
+    messageId: string,
+    card: Record<string, unknown>,
+    cardSeq: number,
+    signal: AbortSignal
+  ): Promise<void> {
+    await this.request('/v1/bot/message/edit', signal, {
+      channel_id: channelId,
+      channel_type: channelType,
+      message_id: messageId,
+      content_edit: JSON.stringify({
+        type: 17,
+        profile: 'octo/v2',
+        card_version: '1.5',
+        card,
+        card_seq: cardSeq
+      })
+    })
+  }
+
+  async editTemplateCard(
+    params: {
+      channelType: number
+      channelId: string
+      messageId: string
+      templateRef: OctoCardTemplateRef
+      state: string
+      data: Record<string, unknown>
+      cardSeq: number
+      transient?: boolean
+    },
+    signal: AbortSignal
+  ): Promise<void> {
+    await this.request('/v1/bot/message/edit', signal, {
+      message_id: params.messageId,
+      channel_id: params.channelId,
+      channel_type: params.channelType,
+      template_ref: params.templateRef,
+      state: params.state,
+      data: params.data,
+      card_seq: params.cardSeq,
+      ...(params.transient ? { transient: true } : {})
+    })
   }
 
   images(sources: readonly string[], signal: AbortSignal): Promise<string[]> {

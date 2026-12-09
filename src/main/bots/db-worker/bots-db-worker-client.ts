@@ -14,7 +14,7 @@ import { BOT_ITEM_ERROR_CODES, type BotItemErrorCode } from '../../../shared/bot
 import { BotItemError } from '../bot-item-error'
 import { BOT_ITEMS_OPS, type BotItemsCallWrap, type BotItemsRemote } from '../bot-items-ops'
 import { BOT_WORK_OPS, type BotWorkRemote } from '../bot-work-ops'
-import { OCTO_INBOX_OPS, type OctoInbox } from '../../octo-im/octo-inbox-ops'
+import { OCTO_INBOX_OPS, type OctoInbox } from '../../octo-im/inbox/octo-inbox-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,

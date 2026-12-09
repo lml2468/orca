@@ -9,6 +9,13 @@ export const CONNECTOR_FAILURE_CATEGORIES = [
   'usage_limit',
   'not_set_up',
   'folder_missing',
+  'network_or_service',
+  'context_full',
+  'model_unavailable',
+  'session_busy_or_locked',
+  'attachment_rejected',
+  'safety_or_policy',
+  'process_exited',
   'agent_error',
   'unconfirmed'
 ] as const

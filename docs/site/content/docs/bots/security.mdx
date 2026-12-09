@@ -64,7 +64,7 @@ Some limits are built into Orca. Others are rules every bot is given, which a mo
 - Never ask for a token or work around a missing sign-in.
 - Bring imported automations over paused.
 
-Orca passes the bot's permission mode to its agent, and the agent decides what to ask about. None of these settings is a guarantee. To lower the risk, use **Ask for approval** on an agent that supports it, keep Google off, and give the bot only the connectors it needs.
+Orca passes the bot's permission mode to its agent, and the agent decides what to ask about. When a bot leaves its permission mode unset, Octo conversations seed **Full access** once so routine tool calls do not stall in chat, while keeping any later per-conversation mode change you make in Orca. Setting a permission mode on the bot itself locks every conversation to that mode. None of these settings is a guarantee. To lower the risk, lock the bot to **Ask for approval** on an agent that supports it, keep Google off, and give the bot only the connectors it needs.
 
 ## Who can ask
 

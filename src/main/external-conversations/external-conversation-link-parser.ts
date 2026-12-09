@@ -52,6 +52,7 @@ const ExternalConversationLinkSchema = lazyZodSchema(() =>
       .catch(undefined),
     muted: z.literal(true).optional().catch(undefined),
     leaveLine: z.number().optional().catch(undefined),
+    permissionDefaultSeeded: z.literal(true).optional().catch(undefined),
     createdAt: z.number()
   })
 )

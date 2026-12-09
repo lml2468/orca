@@ -1,4 +1,5 @@
 import type { AgentSessionForkedFromMark } from '../conversation-naming/agent-session-fork-name'
+import type { UnreadAgentSessionFailureFact } from '../failures/agent-session-failure'
 import type { AgentSessionProviderContextBoundary } from '../conversation-context/agent-session-provider-context'
 import type { AgentSessionCompactionTokens } from '../conversation-context/agent-session-compaction'
 import type { AgentSessionHarnessSwitchRow } from '../lifecycle/provider-switch/agent-session-provider-switch'
@@ -25,6 +26,8 @@ export type AgentJournalStatusItemFields = {
     kind: string
     payload: AgentJournalBoundedPayload
   }
+  /** Typed cause of a provider-worded error row whose `text` stays the provider's verbatim sentence. */
+  providerFailure?: UnreadAgentSessionFailureFact
   /** Present on thread-goal transitions; absent on rows from older hosts. */
   threadGoal?: AgentJournalThreadGoalState
   /** On the row about a reply Orca's own stop cut off: why Orca stopped. Its cause is open (a newer

@@ -144,6 +144,7 @@ const block = lazyZodSchema(() =>
         .object({ operationId: z.string(), afterFence: z.number(), clearedAt: z.number() })
         .optional(),
       failure: storedFailureFact.optional(),
+      providerFailure: storedFailureFact.optional(),
       liveRetryShown: z.literal(true).optional(),
       ciResultAt: z.number().optional(),
       orcaStop: z.object({ cause: z.string(), turnItemId: text }).optional(),
@@ -264,6 +265,7 @@ export const storedItemBody = lazyZodSchema(() =>
     statusBody.extend({
       ...storedBotStatusNotes,
       failure: storedFailureFact.optional(),
+      providerFailure: storedFailureFact.optional(),
       turnLifecycle: turnBody.omit({ kind: true }).optional()
     }),
     turnBody,

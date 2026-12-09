@@ -27,6 +27,7 @@ import {
   unwrapAntigravityWarningFrame
 } from './antigravity-executor-error'
 import { antigravityQuotaFailure, isAntigravityQuotaNotice } from './antigravity-quota-notice'
+import { antigravityNoticeFailureCause } from './antigravity-notice-failure-cause'
 import { aliasAntigravityToolInputKeys } from './antigravity-tool-input-keys'
 import {
   ANTIGRAVITY_MODEL_VARIANT_FAMILIES,
@@ -179,13 +180,18 @@ const FAILURE_NOTICE = {
 // Google's sentence for an API error; a quota notice is a usage limit, reset read as observed.
 function noticeFailure(notice: string, at: number) {
   if (isAntigravityVerificationNotice(notice)) {
-    return { failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED }
+    return {
+      failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED,
+      failureCause: 'notSignedIn' as const
+    }
   }
   const words = antigravityExecutorErrorWords(notice)
   const quota = antigravityQuotaFailure(notice, at)
-  return quota
-    ? { ...(words ?? { failureDetail: notice.replace(/^\u26a0\s*/, '') }), ...quota }
-    : words
+  if (quota) {
+    return { ...(words ?? { failureDetail: notice.replace(/^\u26a0\s*/, '') }), ...quota }
+  }
+  const failureCause = antigravityNoticeFailureCause(notice)
+  return failureCause ? { ...(words ?? { failureDetail: notice }), failureCause } : words
 }
 
 // agy lists a user's own `goal` beside its built-in and marks neither, so any namesake withholds it.
@@ -250,14 +256,22 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
     }),
   promptFailure: (error, at) => {
     const dataWords = acpErrorDataWords(error.data)
-    const quota = antigravityQuotaFailure([dataWords, error.message].join('\n'), at)
+    const combined = [dataWords, error.message].filter(Boolean).join('\n')
+    const quota = antigravityQuotaFailure(combined, at)
     if (quota) {
       return quota
     }
     const verificationFrame = antigravityVerificationPromptWords(dataWords, error.message)
-    return verificationFrame !== undefined
-      ? { stopReason: 'error', providerFailure: true, failureFrame: verificationFrame }
-      : undefined
+    if (verificationFrame !== undefined) {
+      return {
+        stopReason: 'error',
+        providerFailure: true,
+        failureFrame: verificationFrame,
+        failureCause: 'notSignedIn'
+      }
+    }
+    const failureCause = antigravityNoticeFailureCause(combined)
+    return failureCause ? { stopReason: 'error', providerFailure: true, failureCause } : undefined
   },
   providerRetry: (update) => {
     const cause =

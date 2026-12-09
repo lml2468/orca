@@ -1,5 +1,11 @@
+// Async worker RPC table mirroring OctoInboxStore methods across the bots-db-worker boundary.
 import type { OctoInboxStore } from './octo-inbox-store'
-export type { OctoBinding, OctoInboxEntry } from './octo-inbox-store'
+export type {
+  OctoBinding,
+  OctoCardBinding,
+  OctoCardBindingKind,
+  OctoInboxEntry
+} from './octo-inbox-store'
 
 export const OCTO_INBOX_OPS = [
   'bindings',
@@ -12,6 +18,13 @@ export const OCTO_INBOX_OPS = [
   'settle',
   'beginReply',
   'recordReply',
+  'replyReceipt',
+  'saveCardBinding',
+  'updateCardBindingSeq',
+  'getCardBinding',
+  'findCardBindingsByTarget',
+  'listCardBindingsForConversation',
+  'deleteCardBinding',
   'uncertain',
   'prune'
 ] as const satisfies readonly (keyof OctoInboxStore)[]

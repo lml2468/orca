@@ -31,6 +31,7 @@ You can also ask the bot to connect something. It shows you a **Connect** card i
 | Slack     | Mention `@bot-name` in a channel, or send it a direct message                 | The bot, as its own Slack app (`@bot-name`)                                                                         | Orca Cloud                        |
 | GitHub    | Mention the bot on an issue or pull request, as its **How to ask** line shows | The Orca app, for its replies where it was asked; you, for other GitHub work, and it pushes with your own git login | Orca Cloud                        |
 | Linear    | Mention `@Orca <handle>` on an issue, or add the label `bot:<handle>`         | The Orca app, for its replies where it was asked; you, for other Linear work                                        | Orca Cloud                        |
+| Octo      | Direct message from the owner, or `@bot` mention by authorized group members  | Your User Bot (`bf_` token), straight from your desktop profile                                                     | Your computer, straight to Octo   |
 | Google    | Not a place to ask; it can start automations on new mail and upcoming events  | You, in Gmail, Calendar, Drive, Docs and Sheets                                                                     | Your computer, straight to Google |
 | Webhooks  | Any tool or script calls the bot's URL                                        | Starts an automation; no identity of its own                                                                        | Orca Cloud                        |
 
@@ -106,6 +107,14 @@ If your GitHub organization uses an IP allow list, add these two addresses so Or
 3. Select **Turn on** for your bot.
 
 People then mention `@Orca <handle>` on an issue or add the label `bot:<handle>`, and the bot starts working. Linear events can start automations: an issue assigned, a mention, a new issue, or an issue moved. Ask the bot to limit a rule to a Linear project or exclude selected people from Linear, Slack, or GitHub event triggers.
+
+## Octo
+
+Octo connects directly from your desktop app to your Octo server using a User Bot token (`bf_…`), sealed in your operating system's keychain. It does not go through Orca Cloud.
+
+- **Who can ask:** only the bot owner can send direct messages. In shared Octo groups and topics, the owner and any user IDs listed under **Authorized Octo group user IDs** can run the bot by mentioning `@bot`.
+- **Interactive cards and controls:** when your Octo server enables Adaptive Cards, clarifying questions, residual tool approvals, live reasoning progress, and retryable turn errors appear as in-place cards. Only the owner and the turn's asker can submit or retry a card. Send `/stop` or `/cancel` (with `@bot` in groups) to interrupt a running turn.
+- **Permissions:** unless you lock a permission mode on the bot, Octo conversations start in **Full access** once; if you change a conversation's mode in Orca later, subsequent messages keep your override.
 
 ## Google
 

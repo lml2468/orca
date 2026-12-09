@@ -2,10 +2,15 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import Database from '../sqlite/sync-database'
-import { octoEligible } from './octo-connection'
+import Database from '../../sqlite/sync-database'
+import { octoEligible } from '../protocol/octo-connection'
+import {
+  fromOctoEvent,
+  normalizeOctoMessage,
+  octoDeliveryId,
+  parseOctoJson
+} from '../protocol/octo-messages'
 import { OctoInboxStore, type OctoBinding } from './octo-inbox-store'
-import { fromOctoEvent, normalizeOctoMessage, octoDeliveryId, parseOctoJson } from './octo-messages'
 
 const binding: OctoBinding = {
   id: 'f0d66b8f-2bbb-4afc-9dfd-aad867d8942b',

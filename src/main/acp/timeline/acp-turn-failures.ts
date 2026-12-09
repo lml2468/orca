@@ -192,7 +192,8 @@ export class AcpTurnFailures {
       written.modelNotSelected === evidence.modelNotSelected &&
       written.usageLimited === usageLimited &&
       written.usageLimit?.resetsAt === limit?.resetsAt &&
-      written.usageLimit?.window === limit?.window
+      written.usageLimit?.window === limit?.window &&
+      written.failureCause === evidence.failureCause
     ) {
       return []
     }
@@ -224,6 +225,12 @@ export class AcpTurnFailures {
                   diagnostic?.text ??
                   this.dialect.failedTurnText?.(stopReason) ??
                   `${this.agentName ?? 'The agent'} ended this turn with an error.`,
+                ...(evidence.failureCause && {
+                  providerFailure: agentSessionFailureFact(
+                    evidence.failureCause,
+                    diagnostic ? { detail: diagnostic } : undefined
+                  )
+                }),
                 // The agent's own line, under Details, behind the sentence drawn from it.
                 ...(evidence.frame && {
                   providerFrame: {

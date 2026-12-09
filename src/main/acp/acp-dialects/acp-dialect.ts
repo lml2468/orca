@@ -150,7 +150,12 @@ export type AcpDialectNotification =
       /** Replaces the update that reported it. */
       failure?: Pick<
         AcpTurnEnding,
-        'stopReason' | 'failureDetail' | 'failureFrame' | 'usageLimit' | 'notSignedIn'
+        | 'stopReason'
+        | 'failureDetail'
+        | 'failureFrame'
+        | 'usageLimit'
+        | 'notSignedIn'
+        | 'failureCause'
       >
       /** Failure came from an assistant reply chunk; hold until turn end and flush as text if more turn output follows. */
       provisionalFailure?: true
@@ -169,6 +174,14 @@ export type AcpDialectNotification =
 /** Hook denial completes the turn rather than recording a user Stop. */
 export type AcpHookBlock = { reason?: string }
 
+/** Typed cause carried alongside a provider-worded failure row that keeps its own `text` and `providerFrame`. */
+export type AcpProviderFailureCause =
+  | 'notSignedIn'
+  | 'providerUnavailable'
+  | 'modelUnavailable'
+  | 'contextFull'
+  | 'providerSafetyStopped'
+
 export type AcpTurnEnding = {
   stopReason: string
   at: number
@@ -183,6 +196,7 @@ export type AcpTurnEnding = {
   usageLimit?: AgentSessionUsageLimit
   /** Structured error data shows the model provider failed; runtime only. */
   providerFailure?: boolean
+  failureCause?: AcpProviderFailureCause
   hookBlock?: AcpHookBlock
   /** Orca asked the agent to stop this prompt, whatever reason it then gave, and why. */
   cancel?: AcpPromptCancel
@@ -313,7 +327,10 @@ export type AcpDialect = {
     error: AcpAgentError,
     at: number
   ):
-    | Pick<AcpTurnEnding, 'stopReason' | 'usageLimit' | 'providerFailure' | 'failureFrame'>
+    | Pick<
+        AcpTurnEnding,
+        'stopReason' | 'usageLimit' | 'providerFailure' | 'failureFrame' | 'failureCause'
+      >
     | undefined
   authenticationRequired?(error: AcpAgentError): boolean
   /** The agent dropped this session; only a new child can reopen it. */

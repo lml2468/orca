@@ -3,11 +3,10 @@ import type {
   ConnectorAnswer
 } from '../../shared/connectors/connector-cloud-contract'
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
-import { nameLinkedPlace } from './external-conversation-place'
 import { isBotAgent } from '../../shared/bot-types'
 import { type ConversationChatHost, chatTurnFacts } from './external-conversation-chat'
 import { answerConversation } from './external-conversation-answer'
-import { botChatFor } from './external-conversation-bots'
+import { botChatFor, reconcileBotChannelPermission } from './external-conversation-bots'
 import {
   ChatDeliveries,
   linkedChat,
@@ -31,7 +30,13 @@ import {
   findConversationChat,
   type LinkedConversation
 } from './external-conversation-links'
-import { writeChatLink } from './external-conversation-link-writes'
+import { linkConversationChat } from './external-conversation-link-writes'
+import {
+  readConversationTurnAskerIds,
+  readRichConversationPrompt,
+  type RichConversationPrompt,
+  type RichPromptAnswer
+} from './external-conversation-rich-prompts'
 import {
   conversationId,
   type ConnectorMessage,
@@ -41,7 +46,6 @@ import {
   type ConversationStart,
   type Delivery
 } from './external-conversation-types'
-
 import { fetchAskerImages } from './connector-asker-images'
 import { recordAdmittedTurn, recordLastTurn } from './external-conversation-last-turn'
 export type { ExternalConversationSeamDeps } from './external-conversation-host'
@@ -95,14 +99,21 @@ export class ExternalConversationSeam {
     host: ExternalConversationHost,
     key: ConversationKey,
     promptId: string,
-    answer: string | ConnectorAnswer
+    answer: string | ConnectorAnswer | RichPromptAnswer
   ): Promise<Delivery> {
-    return answerConversation(host, { ...this.deps, events: this.events }, key, {
-      promptId,
-      ...(typeof answer === 'string' ? { optionId: answer } : answer),
-      signal: this.abort.signal
-    })
+    const seam = { ...this.deps, events: this.events }
+    return answerConversation(host, seam, key, promptId, answer, this.abort.signal)
   }
+
+  readPrompt = (
+    host: ExternalConversationHost,
+    key: ConversationKey,
+    promptId: string
+  ): Promise<RichConversationPrompt | null> =>
+    readRichConversationPrompt(host, this.deps.store, key, promptId)
+
+  turnAskerIds = (host: ExternalConversationHost, key: ConversationKey): string[] =>
+    readConversationTurnAskerIds(host, this.deps.store, key)
 
   /** Receipted like a send, so a retried delivery never cancels twice. */
   cancel(
@@ -157,10 +168,7 @@ export class ExternalConversationSeam {
       release = this.watch(host, listener)
     }
     this.localWatches.add(restart)
-    return () => {
-      this.localWatches.delete(restart)
-      release()
-    }
+    return () => (this.localWatches.delete(restart), release())
   }
 
   /** A snapshot of every linked conversation first, then its events; returns the release. */
@@ -193,29 +201,30 @@ export class ExternalConversationSeam {
     input: ConnectorStartInput
   ): Promise<ConversationStart> {
     const { agent, target, prompt, ...message } = input
+    const run = () =>
+      this.chain.enqueue(conversationId(key), async (signal) => {
+        if (!isBotAgent(agent)) {
+          return refused('unsupported_agent')
+        }
+        const deliverySignal = message.signal ? AbortSignal.any([signal, message.signal]) : signal
+        deliverySignal.throwIfAborted()
+        const chat = await botChatFor(this.deps.store, host.bots, key, target, message)
+        return 'outcome' in chat
+          ? chat
+          : this.deliverToChat(
+              host,
+              key,
+              chat,
+              { ...message, text: prompt, deliveryId },
+              deliverySignal
+            ).then((delivered) => this.goneChats.settle(key, delivered))
+      })
     const initial = await this.deps.receipts.run(
       key,
       deliveryId,
       'connector.start',
       [agent, target, prompt],
-      () =>
-        this.chain.enqueue(conversationId(key), async (signal) => {
-          if (!isBotAgent(agent)) {
-            return refused('unsupported_agent')
-          }
-          const deliverySignal = message.signal ? AbortSignal.any([signal, message.signal]) : signal
-          deliverySignal.throwIfAborted()
-          const chat = await botChatFor(this.deps.store, host.bots, key, target, message)
-          return 'outcome' in chat
-            ? chat
-            : this.deliverToChat(
-                host,
-                key,
-                chat,
-                { ...message, text: prompt, deliveryId },
-                deliverySignal
-              ).then((delivered) => this.goneChats.settle(key, delivered))
-        })
+      run
     )
     return { conversation: key, initial }
   }
@@ -274,21 +283,7 @@ export class ExternalConversationSeam {
 
   /** Links a conversation to an existing native chat, which runs only on this host. */
   linkChat(key: ConversationKey, chat: LinkableChat, text?: string, asker?: ConnectorAsker): void {
-    const fresh = findLink(this.deps.store, key) === null
-    const written = writeChatLink(this.deps.store, key, chat, text)
-    const linked = (asker && this.deps.slackMirror?.()?.opened(written, asker, fresh)) || written
-    if (linked) {
-      this.events?.linked(linked, this.deps.actsForOf?.(chat.sessionId))
-      this.deps.onLinked?.()
-    } else {
-      const kept = findLink(this.deps.store, key)
-      if (kept) {
-        this.events?.delivered(kept.link)
-      }
-    }
-    if (asker && chat.bot) {
-      void nameLinkedPlace(this.deps, key, chat.bot.botId, asker.place, this.abort.signal)
-    }
+    linkConversationChat(this.deps, this.events, key, chat, this.abort.signal, text, asker)
   }
 
   /** Which side began the chat's latest turn, as its host admitted the message. */
@@ -310,6 +305,7 @@ export class ExternalConversationSeam {
     signal: AbortSignal
   ): Promise<Delivery> {
     this.linked.set(conversationId(key), { key, worktreeId: chat.worktreeId })
+    await reconcileBotChannelPermission(this.deps.store, host, key, chat)
     // A bot's request (and any carried follow-ups) may list images; they go with its words.
     const images =
       message.images ?? (await fetchAskerImages(this.deps.askerImages, chat, key, message, signal))

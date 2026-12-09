@@ -25,7 +25,7 @@ export async function startDesktopOctoConnector(): Promise<void> {
     return
   }
   const { DesktopOctoConnector } = await import('../../octo-im/desktop-octo-connector')
-  const { OCTO_REQUEST_LIFETIME } = await import('../../octo-im/octo-connection')
+  const { OCTO_REQUEST_LIFETIME } = await import('../../octo-im/protocol/octo-connection')
   const inbox = runtime.octoInbox(join(getProfileUserDataPath(), 'octo-connector.sqlite'))
   await inbox.prune(Math.floor(Date.now() / 1000) - 2 * OCTO_REQUEST_LIFETIME)
   const bindings = await inbox.bindings()

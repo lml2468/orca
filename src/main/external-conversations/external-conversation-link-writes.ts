@@ -1,8 +1,12 @@
 import { externalConversationTitle } from '../../shared/external-conversation-title'
+import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { AgentPaneWorkspace } from '../agent-hooks/observations/agent-transition-detector'
 import { chatLink, type LinkableChat } from './external-conversation-chat-delivery'
+import type { ConversationEvents } from './external-conversation-events'
+import type { ExternalConversationSeamDeps } from './external-conversation-host'
+import { nameLinkedPlace } from './external-conversation-place'
 import {
   findLink,
   findLinkForPane,
@@ -25,7 +29,8 @@ export function writeLinkFact(
     | Pick<ExternalConversationLink, 'lastTurn'>
     | Pick<ExternalConversationLink, 'adoptedTurn'>
     | Pick<ExternalConversationLink, 'muted' | 'leaveLine'>
-    | Pick<ExternalConversationLink, 'leaveLine'>,
+    | Pick<ExternalConversationLink, 'leaveLine'>
+    | Pick<ExternalConversationLink, 'permissionDefaultSeeded'>,
   workspace?: AgentPaneWorkspace
 ): boolean {
   const kept = workspace && readLinks(store, workspace).find((link) => sameConversation(link, key))
@@ -37,7 +42,8 @@ export function writeLinkFact(
       next.lastTurn === linked.link.lastTurn &&
       next.adoptedTurn === linked.link.adoptedTurn &&
       next.muted === linked.link.muted &&
-      next.leaveLine === linked.link.leaveLine)
+      next.leaveLine === linked.link.leaveLine &&
+      next.permissionDefaultSeeded === linked.link.permissionDefaultSeeded)
   ) {
     return false
   }
@@ -49,6 +55,9 @@ export function writeLinkFact(
   }
   if (next.leaveLine === undefined) {
     delete next.leaveLine
+  }
+  if (next.permissionDefaultSeeded === undefined) {
+    delete next.permissionDefaultSeeded
   }
   writeLink(store, linked.workspace, next)
   return true
@@ -124,6 +133,12 @@ export function writeChatLink(
     (link) => link.sessionId === sessionId && link.paneKey === base.paneKey
   )?.adoptedTurn
   const kept = existing?.link
+  const seededOnCreate = !existing && key.source === 'octo' && chat.bot?.kind === 'bot'
+  const permissionDefaultSeeded =
+    (kept?.sessionId === sessionId ? kept.permissionDefaultSeeded : undefined) ??
+    (seededOnCreate || (existing && key.source === 'octo' && chat.bot?.kind === 'bot')
+      ? true
+      : undefined)
   const link: ExternalConversationLink = {
     ...base,
     // A rebind changes the recipient, never custody of the running turn's private opener.
@@ -139,6 +154,7 @@ export function writeChatLink(
     ...(kept?.mirrorHeld ? { mirrorHeld: kept.mirrorHeld } : {}),
     ...(kept?.muted ? { muted: kept.muted } : {}),
     ...(kept?.leaveLine !== undefined ? { leaveLine: kept.leaveLine } : {}),
+    ...(permissionDefaultSeeded ? { permissionDefaultSeeded } : {}),
     ...(title ? { title } : {}),
     ...(seenAt !== undefined ? { seenAt } : {})
   }
@@ -147,4 +163,30 @@ export function writeChatLink(
   }
   writeLink(store, workspace, link)
   return { workspace, link }
+}
+
+export function linkConversationChat(
+  deps: ExternalConversationSeamDeps,
+  events: ConversationEvents | null,
+  key: ConversationKey,
+  chat: LinkableChat,
+  signal: AbortSignal,
+  text?: string,
+  asker?: ConnectorAsker
+): void {
+  const fresh = findLink(deps.store, key) === null
+  const written = writeChatLink(deps.store, key, chat, text)
+  const linked = (asker && deps.slackMirror?.()?.opened(written, asker, fresh)) || written
+  if (linked) {
+    events?.linked(linked, deps.actsForOf?.(chat.sessionId))
+    deps.onLinked?.()
+  } else {
+    const kept = findLink(deps.store, key)
+    if (kept) {
+      events?.delivered(kept.link)
+    }
+  }
+  if (asker && chat.bot) {
+    void nameLinkedPlace(deps, key, chat.bot.botId, asker.place, signal)
+  }
 }

@@ -103,5 +103,8 @@ export type ExternalConversationLink = {
   /** The turn (as its conversation numbers it) whose "I've left this thread" line Orca still owes
    *  the thread, saved with the mute so a restart still posts it. Main-process data. */
   leaveLine?: number
+  /** Set once a channel's initial default permission mode has been applied to this session, so a
+   *  later manual per-session change in Orca is never overwritten while the bot locks no mode. */
+  permissionDefaultSeeded?: true
   createdAt: number
 }

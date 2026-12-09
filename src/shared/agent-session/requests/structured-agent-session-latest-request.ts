@@ -245,8 +245,9 @@ export function latestStructuredAgentSessionFailure(
       return undefined
     }
     // A retry in progress is not why the turn ended.
-    if (body?.kind === 'status' && body.failure && body.failure.kind !== 'providerRetrying') {
-      return readAgentSessionFailureFact(body.failure)
+    const typedFailure = body?.kind === 'status' ? (body.failure ?? body.providerFailure) : null
+    if (typedFailure && typedFailure.kind !== 'providerRetrying') {
+      return readAgentSessionFailureFact(typedFailure)
     }
   }
   return undefined

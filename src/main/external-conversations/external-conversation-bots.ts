@@ -1,10 +1,17 @@
 // A connector conversation in a bot's home: a native chat there, checked against the bot on every delivery.
+import type { AgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { ConnectorWorkLink } from '../../shared/connector-work-link-contract'
 import type {
+  ConnectorSource,
   ExternalConversationBot,
   ExternalConversationLink
 } from '../../shared/connectors/external-conversation-link'
+import {
+  reconcileChatPermissionMode,
+  type ReconcilablePermissionChat
+} from './external-conversation-chat'
 import { linkedChat, type LinkableChat } from './external-conversation-chat-delivery'
+import { writeLinkFact } from './external-conversation-link-writes'
 import { findLink, type ExternalConversationLinkStore } from './external-conversation-links'
 import type { Bot } from '../../shared/bot-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -16,9 +23,17 @@ import {
   type ReplyTarget
 } from './external-conversation-types'
 
+export type BotChannelPermissionPolicy = {
+  mode: AgentChatPermissionMode
+  /** True when the bot explicitly locks `permissionMode`; false for a channel's initial default. */
+  locked: boolean
+}
+
 export type ConversationBots = {
   /** Why the bot takes no conversation now; null when it does. */
   refusal(botId: string): 'bot_not_found' | 'bot_paused' | null
+  /** Target permission policy for dedicated channel conversations of this bot. */
+  permissionPolicy?(botId: string, source: ConnectorSource): BotChannelPermissionPolicy | undefined
   /** A new chat for a thread, made for whom the delivery that opens it is from; or the bot's
    *  current Chat. */
   open(target: ExternalConversationBot, opener: ConversationOpener): Promise<LinkableChat>
@@ -50,6 +65,39 @@ export async function botChatFor(
     return linkedChat(linked.workspace.worktreeId, linked.link)
   }
   return { ...(await bots.open(bot, { key, ...message })), bot }
+}
+
+/** Seeds an unseeded legacy channel chat once, or enforces a bot's explicitly locked permissionMode. */
+export async function reconcileBotChannelPermission(
+  store: ExternalConversationLinkStore,
+  host: {
+    bots?: Pick<ConversationBots, 'permissionPolicy'>
+    chat?: { ensure: () => Promise<ReconcilablePermissionChat | null> }
+  },
+  key: ConversationKey,
+  chat: Pick<LinkableChat, 'sessionId' | 'agent' | 'bot'>
+): Promise<void> {
+  if (chat.bot?.kind !== 'bot') {
+    return
+  }
+  const policy = host.bots?.permissionPolicy?.(chat.bot.botId, key.source)
+  if (!policy) {
+    return
+  }
+  const linked = findLink(store, key)
+  if (!policy.locked) {
+    if (
+      !linked ||
+      linked.link.sessionId !== chat.sessionId ||
+      linked.link.permissionDefaultSeeded
+    ) {
+      return
+    }
+  }
+  const applied = await reconcileChatPermissionMode(host.chat, chat, policy.mode)
+  if (applied && !policy.locked && linked) {
+    writeLinkFact(store, key, { permissionDefaultSeeded: true }, linked.workspace)
+  }
 }
 
 /**

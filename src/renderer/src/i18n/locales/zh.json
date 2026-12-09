@@ -31154,7 +31154,7 @@
       "keepToken": "留空以保留当前令牌",
       "tokenPlaceholder": "bf_…",
       "groupUsers": "获准在群聊中使用 Bot 的 Octo 用户 ID",
-      "groupUsersHelp": "只有 Bot 所有者可以私聊。所有者和名单中的用户可在共同加入的 Octo 群和话题中 @Bot，调用 Orca Bot。多个 ID 用逗号分隔。",
+      "groupUsersHelp": "只有 Bot 所有者可以私聊。所有者和名单中的用户可在共同加入的 Octo 群和话题中 @Bot，调用 Orca Bot（频道会话默认以完全访问权限执行工具）。多个 ID 用逗号分隔。",
       "save": "保存连接",
       "cancel": "取消",
       "edit": "编辑连接",

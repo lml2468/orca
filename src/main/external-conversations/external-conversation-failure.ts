@@ -30,7 +30,60 @@ const CATEGORY_OF: Partial<Record<AgentSessionFailureKind, ConnectorFailureCateg
   agentCommandNotRunnable: 'not_set_up',
   claudeAccountFolderMissing: 'not_set_up',
   claudeAccountSetupFailed: 'not_set_up',
-  launchFolderMissing: 'folder_missing'
+  codexSystemHomeMissing: 'not_set_up',
+  managedAccountEnvOverride: 'not_set_up',
+  managedAccountUnsupported: 'not_set_up',
+  botToolsNeedStatusHooks: 'not_set_up',
+  botToolsGatewayOutdated: 'not_set_up',
+  launchFolderMissing: 'folder_missing',
+  providerUnavailable: 'network_or_service',
+  contextFull: 'context_full',
+  historyTooLarge: 'context_full',
+  compactionFailed: 'context_full',
+  compactionUnconfirmed: 'context_full',
+  modelUnavailable: 'model_unavailable',
+  modelNotSelected: 'model_unavailable',
+  claudeEffortInvalid: 'model_unavailable',
+  conversationOpenInTerminal: 'session_busy_or_locked',
+  conversationOpenElsewhere: 'session_busy_or_locked',
+  claudeBackgroundSessionOwned: 'session_busy_or_locked',
+  queueFull: 'session_busy_or_locked',
+  accountSwitchInProgress: 'session_busy_or_locked',
+  attachmentInvalid: 'attachment_rejected',
+  attachmentUnreadable: 'attachment_rejected',
+  emptyMessage: 'attachment_rejected',
+  providerSafetyStopped: 'safety_or_policy',
+  fullAccessAsRoot: 'safety_or_policy',
+  autoPermissionUnavailable: 'safety_or_policy',
+  permissionCheckUnavailable: 'safety_or_policy',
+  pluginInputRequired: 'safety_or_policy',
+  commandUnavailable: 'safety_or_policy',
+  commandRefused: 'safety_or_policy',
+  providerExited: 'process_exited',
+  providerStartFailed: 'process_exited',
+  startFailed: 'process_exited',
+  restartFailed: 'process_exited',
+  hostStopped: 'process_exited',
+  launchPreparationFailed: 'process_exited',
+  writeFailed: 'process_exited',
+  hostRestarted: 'process_exited',
+  unconfirmed: 'unconfirmed',
+  notDelivered: 'unconfirmed'
+}
+
+function resolveConnectorFailureCategory(
+  fact: AgentSessionFailureFact | undefined
+): ConnectorFailureCategory {
+  if (!fact) {
+    return 'agent_error'
+  }
+  if (fact.argumentProblem) {
+    return 'model_unavailable'
+  }
+  if (fact.requestTimeout && (fact.kind === 'startFailed' || fact.kind === 'restartFailed')) {
+    return 'network_or_service'
+  }
+  return CATEGORY_OF[fact.kind] ?? 'agent_error'
 }
 
 type StopReadingChat = {
@@ -68,7 +121,7 @@ export function connectorFailure(
   const limit = fact?.kind === 'usageLimitReached' ? fact.usageLimit : undefined
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   return {
-    category: (fact && CATEGORY_OF[fact.kind]) ?? 'agent_error',
+    category: resolveConnectorFailureCategory(fact),
     ...(agentName ? { agentName } : {}),
     ...(limit ? { usageLimit: limit } : {}),
     ...(timeZone ? { timeZone } : {})
