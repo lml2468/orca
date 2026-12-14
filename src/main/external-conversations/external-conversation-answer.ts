@@ -17,20 +17,13 @@ export async function answerConversation(
   host: ExternalConversationHost,
   seam: AnswerSeam,
   key: ConversationKey,
-  promptId: string,
-  rawAnswer: string | ConnectorAnswer | RichPromptAnswer,
-  signal: AbortSignal
+  answer: { promptId: string; signal: AbortSignal } & (ConnectorAnswer | RichPromptAnswer)
 ): Promise<Delivery> {
-  const answer =
-    typeof rawAnswer === 'string'
-      ? { optionId: rawAnswer }
-      : 'kind' in rawAnswer
-        ? { rich: rawAnswer }
-        : rawAnswer
+  const { promptId, signal } = answer
   if (signal.aborted) {
     return refused('connectors_disabled')
   }
-  const found = 'rich' in answer ? findLink(seam.store, key) : requireLink(seam.store, key)
+  const found = 'kind' in answer ? findLink(seam.store, key) : requireLink(seam.store, key)
   if (!found) {
     return refused('prompt_not_pending')
   }
@@ -40,17 +33,19 @@ export async function answerConversation(
   if (botRefusal) {
     return refused(botRefusal)
   }
-  // The connector knows of its own answer, so it is never told as answered in Orca. Taken first:
-  // the agent may work on before the answer settles.
-  const keep = seam.events?.answering(link.paneKey, promptId)
-  // Kept unless it surely landed: an unproven one at worst reads answered in Orca, as before.
+  // Suppress the connector's own echo by journal id before the agent sees the answer.
+  let keep: (() => void) | undefined
   let outcome: Delivery | null = null
   try {
     const chat = currentChat(host.chat)
-    outcome =
-      'rich' in answer
-        ? await answerRichChatPrompt(chat, link, promptId, answer.rich, signal)
-        : await answerChatPrompt(chat, link, { promptId, signal, ...answer })
+    if ('kind' in answer) {
+      keep = seam.events?.answering(link.paneKey, promptId)
+      outcome = await answerRichChatPrompt(chat, link, promptId, answer, signal)
+    } else {
+      outcome = await answerChatPrompt(chat, link, answer, (itemId) => {
+        keep = seam.events?.answering(link.paneKey, itemId)
+      })
+    }
     return outcome
   } finally {
     if (outcome?.outcome !== 'accepted') {

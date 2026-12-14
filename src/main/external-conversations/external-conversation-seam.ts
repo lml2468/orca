@@ -101,8 +101,11 @@ export class ExternalConversationSeam {
     promptId: string,
     answer: string | ConnectorAnswer | RichPromptAnswer
   ): Promise<Delivery> {
-    const seam = { ...this.deps, events: this.events }
-    return answerConversation(host, seam, key, promptId, answer, this.abort.signal)
+    return answerConversation(host, { ...this.deps, events: this.events }, key, {
+      ...(typeof answer === 'string' ? { optionId: answer } : answer),
+      promptId,
+      signal: this.abort.signal
+    })
   }
 
   readPrompt = (
