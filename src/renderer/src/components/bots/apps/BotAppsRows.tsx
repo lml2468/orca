@@ -133,6 +133,7 @@ export function DirectAppRow({
     connector &&
     connector.id !== 'google' &&
     connector.id !== 'imessage' &&
+    connector.id !== 'octo' &&
     !full &&
     !startupError
       ? connector.id === 'github'

@@ -76,7 +76,7 @@ function useAccessValues(bot: Bot): { connectors: string; whoCanAsk: string } {
   )
   return {
     connectors: countValue(state.catalog.filter(state.added).length),
-    whoCanAsk: whoCanAskValue(people, requests)
+    whoCanAsk: whoCanAskValue(people + state.octoMembers, requests)
   }
 }
 

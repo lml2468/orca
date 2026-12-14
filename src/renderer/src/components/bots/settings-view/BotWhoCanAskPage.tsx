@@ -4,14 +4,19 @@ import type { ConnectorGitHubInstallation } from '../../../../../shared/connecto
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
 import { type BotConnectorEntry, useBotConnectorEntries } from '../bot-connector-entries'
 import { botConnectorTitleText } from '../bot-connector-titles'
-import { ACCOUNT_CONNECTORS } from '../bot-connectors'
+import { localOctoApi } from '@/lib/bot-octo-state'
+import { OctoMembers } from '../OctoMembers'
+import { ACCOUNT_CONNECTORS, OCTO_CONNECTOR } from '../bot-connectors'
 import { BotWhoCanAskList, type BotWhoCanAskService } from '../BotWhoCanAskList'
 import { useDiscordCard } from '../discord/BotDiscordCard'
 import { useGitHubCard } from '../github/BotGitHubCard'
 import { useLinearCard } from '../linear/BotLinearCard'
 import { useSlackWhoCanAsk } from '../slack/use-slack-who-can-ask'
 
-type PeopleEntry = Extract<BotConnectorEntry, { kind: 'slack' | 'linear' | 'discord' | 'github' }>
+type PeopleEntry = Extract<
+  BotConnectorEntry,
+  { kind: 'slack' | 'linear' | 'discord' | 'github' | 'octo' }
+>
 
 function ConnectorPeople({
   bot,
@@ -20,9 +25,13 @@ function ConnectorPeople({
 }: {
   bot: Bot
   entry: PeopleEntry
-  people: BotWhoCanAskService
+  people?: BotWhoCanAskService
 }): React.JSX.Element {
-  const connector = ACCOUNT_CONNECTORS.find((candidate) => candidate.id === entry.kind)
+  const api = localOctoApi(bot)
+  const connector =
+    entry.kind === 'octo'
+      ? OCTO_CONNECTOR
+      : ACCOUNT_CONNECTORS.find((candidate) => candidate.id === entry.kind)
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <h3 className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
@@ -30,7 +39,11 @@ function ConnectorPeople({
         <span className="min-w-0 truncate">{botConnectorTitleText(entry.title)}</span>
       </h3>
       <div className="rounded-[10px] bg-foreground/[0.035] p-3">
-        <BotWhoCanAskList bot={bot} service={people} />
+        {entry.kind === 'octo' && api ? (
+          <OctoMembers view={entry.octo} bot={bot} api={api} />
+        ) : (
+          people && <BotWhoCanAskList bot={bot} service={people} />
+        )}
       </div>
     </section>
   )
@@ -81,6 +94,7 @@ function GitHubPeople({
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
   const entries = useBotConnectorEntries(bot).filter(
     (entry): entry is PeopleEntry =>
+      entry.kind === 'octo' ||
       entry.kind === 'slack' ||
       entry.kind === 'linear' ||
       entry.kind === 'discord' ||
@@ -93,6 +107,8 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
     <>
       {entries.map((entry) => {
         switch (entry.kind) {
+          case 'octo':
+            return <ConnectorPeople key={entry.key} bot={bot} entry={entry} />
           case 'slack':
             return <SlackPeople key={entry.key} bot={bot} entry={entry} />
           case 'linear':

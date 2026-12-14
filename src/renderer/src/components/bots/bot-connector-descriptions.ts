@@ -24,6 +24,11 @@ export function connectorDescription(id: BotConnectorId): string {
         'bots.connectors.discord',
         'Chat with the bot from Discord channels, threads, and direct messages.'
       )
+    case 'octo':
+      return translate(
+        'bots.octo.description',
+        'Owner DMs and @mentions in shared groups and topics'
+      )
     case 'imessage':
       return translate('bots.imessage.description', 'Chat through iMessage on a Mac.')
     case 'telegram':

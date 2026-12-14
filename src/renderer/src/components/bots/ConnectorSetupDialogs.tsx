@@ -20,6 +20,7 @@ import { openTelegramSetup } from './telegram/TelegramSetupMount'
 import type { Bot } from '../../../../shared/bot-types'
 import { googleBotConnectState } from '../../../../shared/google/google-bot-connect-state'
 
+const OctoSetupDialog = lazy(() => import('./OctoSetupDialog'))
 const IMessageSetupDialog = lazy(() => import('./imessage/IMessageSetupDialog'))
 const BotLinearSetupDialog = lazy(() =>
   import('./linear/BotLinearSetupDialog').then((module) => ({
@@ -111,6 +112,14 @@ export function useConnectorSetup(bot: Bot): {
   }
   const dialogs = (
     <Suspense fallback={null}>
+      {setupOpen === 'octo' && bot.hostId === 'local' && window.api.octoConnector && (
+        <OctoSetupDialog
+          key={bot.id}
+          api={window.api.octoConnector}
+          bot={bot}
+          close={() => setSetupOpen(null)}
+        />
+      )}
       {setupOpen === 'imessage' && (
         <IMessageSetupDialog key={bot.hostId + bot.id} bot={bot} close={() => setSetupOpen(null)} />
       )}

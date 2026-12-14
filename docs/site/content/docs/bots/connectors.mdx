@@ -108,13 +108,14 @@ If your GitHub organization uses an IP allow list, add these two addresses so Or
 
 People then mention `@Orca <handle>` on an issue or add the label `bot:<handle>`, and the bot starts working. Linear events can start automations: an issue assigned, a mention, a new issue, or an issue moved. Ask the bot to limit a rule to a Linear project or exclude selected people from Linear, Slack, or GitHub event triggers.
 
-## Octo
+## OCTO
 
-Octo connects directly from your desktop app to your Octo server using a User Bot token (`bf_…`), sealed in your operating system's keychain. It does not go through Orca Cloud.
+In the desktop app, open the bot’s **Connectors** page, choose **Add**, then select **OCTO** under **Chat**. Enter the API URL and a User Bot token (`bf_…`). Orca protects the token with your system keychain and connects directly to your OCTO server.
 
-- **Who can ask:** only the bot owner can send direct messages. In shared Octo groups and topics, the owner and any user IDs listed under **Authorized Octo group user IDs** can run the bot by mentioning `@bot`.
-- **Interactive cards and controls:** when your Octo server enables Adaptive Cards, clarifying questions, residual tool approvals, live reasoning progress, and retryable turn errors appear as in-place cards. Only the owner and the turn's asker can submit or retry a card. Send `/stop` or `/cancel` (with `@bot` in groups) to interrupt a running turn.
-- **Permissions:** unless you lock a permission mode on the bot, Octo conversations start in **Full access** once; if you change a conversation's mode in Orca later, subsequent messages keep your override.
+- **Who can ask** — Only the owner can send direct messages. Use **Who can ask → Add people** to add OCTO user IDs. The owner and listed members can mention `@bot` in any group or topic they share with the bot. Changing the server, bot, space or owner clears the list.
+- **Approvals and questions** — OCTO shows prompts for requests made in that conversation. Handle prompts for tasks started in Orca inside Orca. Only the owner and the original asker with current access can act on a card. Send `/stop` or `/cancel` (with `@bot` in groups) to stop a running turn.
+- **Permissions** — New OCTO conversations start with **Full access** unless the bot has a locked permission mode. Existing conversations keep any manual override when the mode is unlocked.
+- **Delivery** — If a reply has an unknown delivery status, check the original conversation before you send it again.
 
 ## Google
 

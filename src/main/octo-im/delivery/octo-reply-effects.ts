@@ -35,7 +35,13 @@ export async function postOctoEffectWithReceipt(
     await inbox.recordReply(binding.id, effect, 'retry')
     return { result: 'uncertain' }
   }
-  const payload = await prepare()
+  let payload
+  try {
+    payload = await prepare()
+  } catch (error) {
+    await inbox.recordReply(binding.id, effect, 'retry')
+    throw error
+  }
   if (!connection.canDispatch) {
     await inbox.recordReply(binding.id, effect, 'retry')
     return { result: 'uncertain' }

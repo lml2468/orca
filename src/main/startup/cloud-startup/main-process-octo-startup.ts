@@ -13,7 +13,19 @@ const input = lazyZodSchema(() =>
     botId,
     apiUrl: z.string().min(1).max(2048),
     token: z.string().max(512),
-    groupUserIds: ids
+    groupUserIds: ids.optional()
+  })
+)
+
+const memberChange = lazyZodSchema(() =>
+  z.object({
+    botId,
+    apiUrl: z.string().max(2048),
+    robotId: z.string(),
+    ownerUid: z.string(),
+    spaceId: z.string(),
+    add: ids,
+    remove: ids
   })
 )
 
@@ -37,6 +49,9 @@ export async function startDesktopOctoConnector(): Promise<void> {
   ipcMain.handle(
     'octoConnector:status',
     (_event, id: unknown) => connector?.status(botId.parse(id)) ?? null
+  )
+  ipcMain.handle('octoConnector:changeMembers', (_event, raw: unknown) =>
+    connector?.changeMembers(memberChange.parse(raw))
   )
   ipcMain.handle('octoConnector:save', (_event, raw: unknown) => connector?.save(input.parse(raw)))
   ipcMain.handle('octoConnector:pause', (_event, id: unknown, paused: unknown) =>

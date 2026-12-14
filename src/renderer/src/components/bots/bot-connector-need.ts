@@ -5,6 +5,9 @@ import { botToolSignInFace } from '../../../../shared/bots/bot-tool-sign-in-face
 
 /** What a connector needs, in words: an app's sign-in or Slack's update, else sign in again or fix it. */
 export function connectorNeed(entry: BotConnectorEntry, name: string, t: Translate): string {
+  if (entry.kind === 'octo' && entry.octo.connection !== 'needs_credentials') {
+    return t('bots.octo.checkReplies', 'Check delivery in OCTO')
+  }
   if (entry.kind === 'slack' && entry.updateNeeded) {
     return t('settings.bots.slackStatus.updateNeeded', 'Update needed')
   }

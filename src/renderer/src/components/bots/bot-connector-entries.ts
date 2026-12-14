@@ -1,6 +1,8 @@
 // The desktop's reads of a bot's connectors, as the shared list (src/shared/bots/bot-connector-entries). Settings
 // and the bot page's Connectors tab list these rows; Needs you and the tab count the ones that need the owner.
 import { useMemo } from 'react'
+import { useBotOcto } from '@/lib/bot-octo-state'
+import type { OctoBindingView } from '../../../../shared/bots/octo-connector'
 import { useIMessageSupported } from './bot-connectors'
 import { imessageState } from '@/lib/bot-imessage-state'
 import { botTarget, ownBotHost } from '@/lib/bot-hosts'
@@ -14,7 +16,7 @@ import { useBotTelegram, type BotTelegramView } from '@/lib/bot-telegram-state'
 import type { Bot } from '../../../../shared/bot-types'
 import {
   botConnectorEntries as sharedBotConnectorEntries,
-  type BotConnectorEntry
+  type BotConnectorEntry as SharedEntry
 } from '../../../../shared/bots/bot-connector-entries'
 import type { BotGitHubView } from '@/lib/bot-github-state'
 import type { BotLinearView } from '@/lib/bot-linear-state'
@@ -33,10 +35,17 @@ import { telegramCardFace } from './telegram/bot-telegram-card-face'
 import { botConnectorTitleSeparator } from './bot-connector-titles'
 import { translate } from '@/i18n/i18n'
 
-export type {
-  BotConnectorEntry,
-  ComposioProblem
-} from '../../../../shared/bots/bot-connector-entries'
+export type BotConnectorEntry =
+  | SharedEntry
+  | {
+      kind: 'octo'
+      key: 'octo'
+      title: SharedEntry['title']
+      needsOwner: boolean
+      octo: OctoBindingView
+    }
+
+export type { ComposioProblem } from '../../../../shared/bots/bot-connector-entries'
 
 /** What the list is built from: the stores each connector's row reads. */
 export type BotConnectorSources = {
@@ -53,6 +62,7 @@ export type BotConnectorSources = {
 
 type BotConnectorInventory = {
   entries: BotConnectorEntry[]
+  octoFailed?: boolean
   /** Absent rows from these services may still be configured on the host. */
   unresolved: string[]
 }
@@ -72,8 +82,10 @@ export function useBotConnectorEntries(
 
 export function useBotConnectorInventory(
   bot: Bot | null,
-  appsCheck: Extract<BotToolsCheck, 'apps' | 'finished'>
+  appsCheck: Extract<BotToolsCheck, 'apps' | 'finished'>,
+  readOnly = false
 ): BotConnectorInventory {
+  const octo = useBotOcto(readOnly ? null : bot)
   const shown = bot !== null
   const slack = useBotSlack(bot)
   const hostId = bot?.hostId ?? ownBotHost().hostId
@@ -114,6 +126,17 @@ export function useBotConnectorInventory(
       { slack, linear, discord, telegram, lark, github, google, composio, tools },
       t
     )
+    if (typeof octo === 'string') {
+      unresolved.push('octo')
+    } else if (octo) {
+      entries.push({
+        kind: 'octo',
+        key: 'octo',
+        octo,
+        needsOwner: octo.connection === 'needs_credentials' || octo.uncertainReplies > 0,
+        title: { service: t('bots.octo.title', 'OCTO'), name: octo.botName || octo.robotId }
+      })
+    }
     if (imessage) {
       entries.push({
         kind: 'imessage',
@@ -123,8 +146,22 @@ export function useBotConnectorInventory(
         title: { service: t('bots.imessage.name', 'iMessage'), name: null }
       })
     }
-    return { entries, unresolved }
-  }, [bot, imessage, slack, linear, discord, telegram, lark, github, google, composio, tools, t])
+    return { entries, unresolved, octoFailed: octo === 'failed' }
+  }, [
+    bot,
+    octo,
+    imessage,
+    slack,
+    linear,
+    discord,
+    telegram,
+    lark,
+    github,
+    google,
+    composio,
+    tools,
+    t
+  ])
 }
 
 /** The list itself, from the bot and its sources. */

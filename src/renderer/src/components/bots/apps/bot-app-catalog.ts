@@ -60,6 +60,7 @@ export const DIRECT_APPS: readonly BotDirectApp[] = [
   { route: 'connector', connector: 'github', category: 'coding', composio: ['github'] },
   { route: 'connector', connector: 'slack', category: 'chat', composio: ['slack'] },
   { route: 'connector', connector: 'discord', category: 'chat', composio: ['discord'] },
+  { route: 'connector', connector: 'octo', category: 'chat' },
   { route: 'connector', connector: 'telegram', category: 'chat' },
   { route: 'connector', connector: 'imessage', category: 'chat' },
   { route: 'connector', connector: 'lark', category: 'chat' },
@@ -92,6 +93,11 @@ export function directAppLine(app: BotDirectApp): string {
       return translate('bots.apps.line.slack', 'Messages and mentions')
     case 'discord':
       return translate('bots.apps.line.discord', 'Channels, threads, and direct messages')
+    case 'octo':
+      return translate(
+        'bots.octo.description',
+        'Owner DMs and @mentions in shared groups and topics'
+      )
     case 'imessage':
       return translate('bots.imessage.description', 'Chat through iMessage on a Mac.')
     case 'telegram':

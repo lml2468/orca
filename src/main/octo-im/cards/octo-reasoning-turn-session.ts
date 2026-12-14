@@ -184,7 +184,7 @@ export class OctoReasoningTurnSession {
       'reasoning',
       String(this.turnId)
     )
-    const row = existing[0]
+    const row = existing.find((entry) => entry.externalId === this.externalId)
     if (row) {
       this.messageId = row.cardMessageId
       this.seq = Math.max(this.seq, row.cardSeq)
@@ -270,6 +270,7 @@ export class OctoReasoningTurnSession {
     >,
     frame: NonNullable<ReturnType<typeof buildOctoReasoningFrame>>
   ): Promise<void> {
+    const allowedUids = this.allowedUids()
     const effect = octoReplyEffect(this.externalId, `reasoning:${this.turnId}`)
     const sent = await postOctoEffectWithReceipt(
       this.connection,
@@ -294,8 +295,8 @@ export class OctoReasoningTurnSession {
       channelId: this.channelId,
       kind: 'reasoning',
       targetId: String(this.turnId),
-      allowedUids: this.allowedUids(),
-      metaJson: JSON.stringify({ turnId: this.turnId }),
+      allowedUids,
+      metaJson: JSON.stringify({ turnId: this.turnId, paneKey: this.paneKey }),
       cardSeq: this.seq,
       expiresAt: Math.floor(Date.now() / 1000) + CARD_BINDING_TTL_SEC
     })

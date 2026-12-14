@@ -1971,6 +1971,11 @@
       "webhookNeedsLook": "{{bot}}'s webhook needs a look",
       "webhookRefusals": "\"{{automation}}\" refused {{refused}} calls in the last 10 minutes. If you don't expect them, pause it."
     },
+    "octo": {
+      "uncertain": "Check {{count}} replies in the original OCTO conversations before sending again.",
+      "uncertain_one": "Check one reply in the original OCTO conversation before sending again.",
+      "uncertain_other": "Check {{count}} replies in the original OCTO conversations before sending again."
+    },
     "options": {
       "activeFilters_one": "Bot options ({{count}} filter active)",
       "activeFilters_other": "Bot options ({{count}} filters active)"

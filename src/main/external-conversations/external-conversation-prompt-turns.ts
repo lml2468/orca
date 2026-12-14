@@ -67,12 +67,16 @@ export class PromptTurns {
   shownPrompt(linked: LinkedConversation, tellStart: boolean): ConnectorPrompt | null {
     const { link } = linked
     const heard = this.deps.hears(link)
-    if (!heard && !this.showsUnheard(link)) {
+    if (!heard && link.source !== 'octo' && !this.showsUnheard(link)) {
       return null
     }
     const prompt = this.deps.pendingPrompt(link)
     if (!prompt) {
       return null
+    }
+    if (link.source === 'octo') {
+      const audience = promptAudience(link, prompt, this.deps.turnOpener(link.sessionId))
+      return audience.raisedBy === 'conversation' ? { ...prompt, ...audience } : null
     }
     const audience = link.bot ? this.audienceOf(link, prompt) : undefined
     if (audience?.raisedBy === 'orca' && !this.deps.promptsAudience()) {

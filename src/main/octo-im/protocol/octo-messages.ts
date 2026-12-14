@@ -212,7 +212,10 @@ function messageBody(
   }
 }
 
-export function octoConversation(bindingId: string, msg: OctoMessage) {
+export function octoConversation(
+  bindingId: string,
+  msg: Pick<OctoMessage, 'channelType' | 'channelId'>
+) {
   return {
     source: 'octo' as const,
     externalId: JSON.stringify([bindingId, msg.channelType, msg.channelId])

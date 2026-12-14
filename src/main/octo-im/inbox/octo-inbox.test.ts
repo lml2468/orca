@@ -131,3 +131,28 @@ it('migrates legacy senders to group mentions while keeping direct messages owne
     octoEligible(restored, { ...message, channelType: 5, channelId: 'new-group____topic' }, now)
   ).toBe(true)
 })
+
+it('defers the whole failing channel without reordering it or blocking another channel', () => {
+  const inbox = new OctoInboxStore(':memory:')
+  const first = {
+    id: '11',
+    seq: 1,
+    timestamp: 1806200001,
+    from: 'alice',
+    text: 'one',
+    mentioned: true,
+    channelType: 2 as const,
+    channelId: 'a'
+  }
+  inbox.take(binding, first, true)
+  inbox.take(binding, { ...first, seq: 2, id: '12', text: 'two' }, true)
+  inbox.take(binding, { ...first, seq: 3, id: '13', channelId: 'b' }, true)
+  const head = inbox.next(binding.id)!
+  inbox.settle(binding.id, head.deliveryId, 'submitting')
+  const blocked = [JSON.stringify([binding.id, 2, 'a'])]
+  expect(inbox.next(binding.id, blocked)?.message.id).toBe('13')
+  expect(inbox.next(binding.id)?.message.id).toBe('11')
+  inbox.settle(binding.id, head.deliveryId, 'accepted')
+  expect(inbox.next(binding.id)?.message.id).toBe('12')
+  inbox.dispose()
+})

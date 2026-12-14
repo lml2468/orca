@@ -480,6 +480,27 @@ describe('local and adopted turn ends in a thread-linked bot chat', () => {
     )
   })
 
+  it('keeps a local approval out of OCTO snapshots and live prompts even with cloud audiences', () => {
+    const harness = (activeHarness = createHarness({
+      ...BASE_LINK,
+      source: 'octo',
+      externalId: '["f0d66b8f-2bbb-4afc-9dfd-aad867d8942b",2,"group-1"]'
+    }))
+    const opener = messageItem('typed', {
+      kind: 'message',
+      role: 'user',
+      blocks: [{ type: 'text', text: 'local task' }]
+    })
+    harness.setActiveTurn(opener, approvalItem('local-approval'))
+    harness.setRow(statusRow('working', 7000))
+    const { snapshots, events } = harness.startSeam()
+    harness.emitPrompt()
+
+    expect(snapshots[0].conversations[0].prompt).toBeNull()
+    expect(events.filter((event) => event.kind === 'prompt')).toEqual([])
+    expect(harness.link().adoptedTurn).toBeUndefined()
+  })
+
   it('ends an adopted Orca-only turn across a restart when the snapshot re-adopts it', async () => {
     const harness = (activeHarness = createHarness())
     const first = harness.startSeam()

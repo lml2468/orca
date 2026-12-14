@@ -1,14 +1,12 @@
-// Enforces 5-layer card_action authorization, at-least-once transient rollback, and in-place card settlement.
-import { BoundedMap } from '../../../shared/collections/bounded-map'
-import {
-  NOT_FAILED_REFUSAL,
-  type ConnectorAnswer
-} from '../../../shared/connectors/connector-cloud-contract'
-import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { OctoActionQueue } from './octo-action-queue'
+import { NOT_FAILED_REFUSAL } from '../../../shared/connectors/connector-cloud-contract'
 import type { ExternalConversationHost } from '../../external-conversations/external-conversation-host'
-import type { RichPromptAnswer } from '../../external-conversations/external-conversation-rich-prompts'
+import type { ExternalConversationSeam } from '../../external-conversations/external-conversation-seam'
+import { currentChat } from '../../external-conversations/external-conversation-chat'
+import { octoMemberAllowed } from '../protocol/octo-access'
+import { octoConversation } from '../protocol/octo-messages'
+import { octoTurn, matchesReasoningCard, canActOnPrompt } from './octo-turn'
 import type {
-  ConnectorMessage,
   ConversationKey,
   Delivery
 } from '../../external-conversations/external-conversation-types'
@@ -28,30 +26,8 @@ import {
   parseOctoRetryCardMeta
 } from './octo-retry-cards'
 
-const SEEN_EVENT_TTL_MS = 30 * 60 * 1_000
 const OCTO_RESUME_PROMPT = '请继续完成上一轮未完成的请求。'
 const accountOf = (bindingId: string) => `octo:${bindingId}`
-
-export type OctoCardActionSeam = {
-  answer(
-    host: ExternalConversationHost,
-    key: ConversationKey,
-    promptId: string,
-    answer: string | ConnectorAnswer | RichPromptAnswer
-  ): Promise<Delivery>
-  cancel(
-    host: ExternalConversationHost,
-    key: ConversationKey,
-    id: string,
-    turnId?: number
-  ): Promise<Delivery>
-  send(
-    host: ExternalConversationHost,
-    key: ConversationKey,
-    deliveryId: string,
-    message: ConnectorMessage
-  ): Promise<Delivery>
-}
 
 function isTransientDeliveryFailure(delivery: Delivery): boolean {
   return (
@@ -62,68 +38,49 @@ function isTransientDeliveryFailure(delivery: Delivery): boolean {
 }
 
 export class OctoCardActionRouter {
-  private readonly seenEvents = new BoundedMap<string, number>({ maxEntries: 2048 })
-  private readonly cardQueues = new Map<string, Promise<void>>()
+  private readonly actions = new OctoActionQueue()
 
   constructor(
     private readonly host: ExternalConversationHost,
-    private readonly getSeam: () => OctoCardActionSeam | null,
+    private readonly getSeam: () => ExternalConversationSeam | null,
     private readonly inbox: OctoInbox
   ) {}
 
-  private claimEvent(bindingId: string, eventId: string, now = Date.now()): boolean {
-    const key = `${bindingId}:${eventId}`
-    const existing = this.seenEvents.get(key)
-    if (existing !== undefined && existing > now) {
-      return false
-    }
-    this.seenEvents.set(key, now + SEEN_EVENT_TTL_MS)
-    return true
+  handle(connection: OctoConnection, action: OctoCardAction): Promise<OctoCardActionOutcome> {
+    return this.actions.run(connection, action, () => this.dispatch(connection, action))
   }
 
-  async handle(connection: OctoConnection, action: OctoCardAction): Promise<OctoCardActionOutcome> {
+  private async dispatch(
+    connection: OctoConnection,
+    action: OctoCardAction
+  ): Promise<OctoCardActionOutcome> {
+    const seam = this.getSeam()
+    if (!seam || !connection.canDispatch) {
+      return 'retry_later'
+    }
     const { binding } = connection
-    if (action.spaceId !== undefined && action.spaceId !== binding.spaceId) {
+    const stored = await this.inbox.getCardBinding(binding.id, action.messageId)
+    const key = octoConversation(binding.id, action)
+    if (
+      !stored ||
+      stored.expiresAt <= Math.floor(Date.now() / 1000) ||
+      stored.channelType !== action.channelType ||
+      stored.channelId !== action.channelId ||
+      stored.externalId !== key.externalId ||
+      !stored.allowedUids.includes(action.operatorUid) ||
+      !(await octoMemberAllowed(connection, action, action.operatorUid))
+    ) {
       return 'ignored'
     }
-    if (!this.claimEvent(binding.id, action.eventId)) {
-      return 'settled'
+    if (!connection.canDispatch || !currentChat(this.host.chat)) {
+      return 'retry_later'
     }
-    try {
-      const outcome = await runKeyedSerializedOperation(
-        this.cardQueues,
-        `octo-card:${binding.id}:${action.messageId}`,
-        async (): Promise<OctoCardActionOutcome> => {
-          const seam = this.getSeam()
-          if (!seam || !connection.canDispatch) {
-            return 'retry_later'
-          }
-          const stored = await this.inbox.getCardBinding(binding.id, action.messageId)
-          if (
-            !stored ||
-            stored.expiresAt <= Math.floor(Date.now() / 1000) ||
-            stored.channelType !== action.channelType ||
-            stored.channelId !== action.channelId ||
-            !stored.allowedUids.includes(action.operatorUid)
-          ) {
-            return 'ignored'
-          }
-          if (stored.kind === 'prompt') {
-            return this.handlePromptAction(connection, seam, stored, action)
-          }
-          return stored.kind === 'retry'
-            ? this.handleRetryAction(connection, seam, stored, action)
-            : this.handleReasoningAction(connection, seam, stored, action)
-        }
-      )
-      if (outcome === 'retry_later') {
-        this.seenEvents.delete(`${binding.id}:${action.eventId}`)
-      }
-      return outcome
-    } catch (error) {
-      this.seenEvents.delete(`${binding.id}:${action.eventId}`)
-      throw error
+    if (stored.kind === 'prompt') {
+      return this.handlePromptAction(connection, seam, stored, action)
     }
+    return stored.kind === 'retry'
+      ? this.handleRetryAction(connection, seam, stored, action)
+      : this.handleReasoningAction(connection, seam, stored, action)
   }
 
   private async settleInteractiveCard(
@@ -131,6 +88,7 @@ export class OctoCardActionRouter {
     stored: OctoCardBinding,
     card: Record<string, unknown>
   ): Promise<void> {
+    await this.inbox.deleteCardBinding(connection.binding.id, stored.cardMessageId)
     await connection.api
       .editInteractiveCard(
         stored.channelType,
@@ -141,17 +99,28 @@ export class OctoCardActionRouter {
         connection.signal
       )
       .catch(() => undefined)
-    await this.inbox.deleteCardBinding(connection.binding.id, stored.cardMessageId)
   }
 
   private async handlePromptAction(
     connection: OctoConnection,
-    seam: OctoCardActionSeam,
+    seam: ExternalConversationSeam,
     stored: OctoCardBinding,
     action: OctoCardAction
   ): Promise<OctoCardActionOutcome> {
     const meta = parseOctoPromptCardMeta(stored.metaJson)
-    if (!meta) {
+    const key = octoConversation(connection.binding.id, action)
+    if (
+      !meta ||
+      meta.promptId !== stored.targetId ||
+      !(await seam.readPrompt(this.host, key, stored.targetId))
+    ) {
+      return 'ignored'
+    }
+    if (!connection.canDispatch) {
+      return 'retry_later'
+    }
+    const authorized = () => canActOnPrompt(seam, this.host, connection, action, meta)
+    if (!authorized()) {
       return 'ignored'
     }
     const decoded = decodeOctoPromptCardAction(meta, action.actionId, action.inputs)
@@ -179,17 +148,22 @@ export class OctoCardActionRouter {
       }
       return 'settled'
     }
-    const key: ConversationKey = { source: 'octo', externalId: stored.externalId }
     if (decoded.kind === 'cancel') {
+      if (!meta.turnId || !meta.sessionId || !meta.turnItemId) {
+        return 'ignored'
+      }
       const cancelReceipt = octoReplyEffect(stored.cardMessageId, `cancel:${action.eventId}`)
-      const cancelled = await seam.cancel(this.host, key, cancelReceipt)
+      const cancelled = await seam.cancel(this.host, key, cancelReceipt, meta.turnId, authorized)
       if (isTransientDeliveryFailure(cancelled)) {
         return 'retry_later'
       }
       await this.settleInteractiveCard(
         connection,
         stored,
-        buildSettledOctoPromptCard(meta, '已取消本轮执行')
+        buildSettledOctoPromptCard(
+          meta,
+          cancelled.outcome === 'accepted' ? '已取消本轮执行' : '该请求已处理或已过期'
+        )
       )
       return 'settled'
     }
@@ -215,7 +189,7 @@ export class OctoCardActionRouter {
 
   private async handleRetryAction(
     connection: OctoConnection,
-    seam: OctoCardActionSeam,
+    seam: ExternalConversationSeam,
     stored: OctoCardBinding,
     action: OctoCardAction
   ): Promise<OctoCardActionOutcome> {
@@ -223,7 +197,12 @@ export class OctoCardActionRouter {
       return 'ignored'
     }
     const meta = parseOctoRetryCardMeta(stored.metaJson)
-    if (!meta) {
+    const key = octoConversation(connection.binding.id, action)
+    if (
+      !meta?.sessionId ||
+      seam.linkedChat(key, connection.binding.botId)?.sessionId !== meta.sessionId ||
+      (action.operatorUid !== connection.binding.ownerUid && meta.askerUid !== action.operatorUid)
+    ) {
       return 'ignored'
     }
     const delivered = await this.resumeConversation(connection, seam, stored, action)
@@ -248,20 +227,30 @@ export class OctoCardActionRouter {
 
   private async handleReasoningAction(
     connection: OctoConnection,
-    seam: OctoCardActionSeam,
+    seam: ExternalConversationSeam,
     stored: OctoCardBinding,
     action: OctoCardAction
   ): Promise<OctoCardActionOutcome> {
     const key: ConversationKey = { source: 'octo', externalId: stored.externalId }
+    const turnId = Number(stored.targetId)
+    if (!Number.isSafeInteger(turnId) || turnId <= 0) {
+      return 'ignored'
+    }
+    const linked = seam.linkedChat(key, connection.binding.botId)
+    if (!linked || !matchesReasoningCard(stored.metaJson, turnId, linked.sessionId)) {
+      return 'ignored'
+    }
     if (action.actionId === 'reasoning_stop') {
-      const turnId = Number(stored.targetId)
+      const turn = octoTurn(seam, this.host, stored.externalId, connection.binding.botId)
+      if (
+        turn?.turnId !== turnId ||
+        (action.operatorUid !== connection.binding.ownerUid &&
+          !seam.turnAskerIds(this.host, key).includes(action.operatorUid))
+      ) {
+        return 'ignored'
+      }
       const cancelReceipt = octoReplyEffect(stored.cardMessageId, `stop:${action.eventId}`)
-      const cancelled = await seam.cancel(
-        this.host,
-        key,
-        cancelReceipt,
-        Number.isSafeInteger(turnId) && turnId > 0 ? turnId : undefined
-      )
+      const cancelled = await seam.cancel(this.host, key, cancelReceipt, turnId)
       return isTransientDeliveryFailure(cancelled) ? 'retry_later' : 'settled'
     }
     if (action.actionId === 'reasoning_retry') {
@@ -282,7 +271,7 @@ export class OctoCardActionRouter {
 
   private resumeConversation(
     connection: OctoConnection,
-    seam: OctoCardActionSeam,
+    seam: ExternalConversationSeam,
     stored: OctoCardBinding,
     action: OctoCardAction
   ) {

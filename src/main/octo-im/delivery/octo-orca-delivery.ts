@@ -1,6 +1,9 @@
 // Drains inbound Octo inbox messages into ExternalConversationSeam and flushes owed Outbox replies.
-import { setTimeout as delay } from 'node:timers/promises'
-import { chatIsIdle, currentChat } from '../../external-conversations/external-conversation-chat'
+import {
+  chatIsIdle,
+  currentChat,
+  chatPaneKey
+} from '../../external-conversations/external-conversation-chat'
 import type { ExternalConversationHost } from '../../external-conversations/external-conversation-host'
 import type {
   ConnectorMessage,
@@ -9,7 +12,8 @@ import type {
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OctoInbox, OctoInboxEntry } from '../inbox/octo-inbox-ops'
-import { OctoHttpError } from '../protocol/octo-api'
+import { OctoDeliveryRetries } from './octo-delivery-retries'
+import { octoMemberAllowed } from '../protocol/octo-access'
 import { parseOctoStopCommand } from '../protocol/octo-bot-commands'
 import { octoEligible, type OctoConnection } from '../protocol/octo-connection'
 import {
@@ -40,11 +44,14 @@ function inlineQuoteOf(message: OctoMessage): OctoQuoteSource | undefined {
 }
 
 export class OctoOrcaDelivery {
+  private readonly retries = new WeakMap<OctoConnection, OctoDeliveryRetries>()
+
   constructor(
     private readonly runtime: OrcaRuntimeService,
     private readonly host: ExternalConversationHost,
     private readonly inbox: OctoInbox,
-    private readonly publish: () => void
+    private readonly publish: () => void,
+    private readonly wake: (connection: OctoConnection) => void
   ) {}
 
   async drain(connection: OctoConnection): Promise<boolean> {
@@ -52,17 +59,23 @@ export class OctoOrcaDelivery {
     if (!getStructuredAgentSessionHost()) {
       return false
     }
+    let retries = this.retries.get(connection)
+    if (!retries) {
+      retries = new OctoDeliveryRetries(connection, () => this.wake(connection))
+      this.retries.set(connection, retries)
+    }
     let remaining = 25
     while (remaining > 0 && connection.canDispatch) {
-      const entry = await this.inbox.next(binding.id)
+      const entry = await this.inbox.next(binding.id, retries.blocked())
       if (!entry) {
         break
       }
-      await this.submit(connection, entry)
+      const { externalId } = octoConversation(binding.id, entry.message)
+      await retries.run(externalId, () => this.submit(connection, entry))
       remaining--
     }
     if (connection.canDispatch) {
-      await this.reply(connection)
+      await this.reply(connection, retries)
     }
     return remaining === 0
   }
@@ -78,10 +91,7 @@ export class OctoOrcaDelivery {
     const group = octoParentGroup(message)
     if (
       !octoEligible(binding, message) ||
-      !(await api.human(message.from, binding.spaceId, signal)) ||
-      (group !== null &&
-        (!(await api.group(group, binding.spaceId, signal)) ||
-          !(await api.groupMember(group, message.from, signal))))
+      !(await octoMemberAllowed(connection, message, message.from))
     ) {
       await this.inbox.settle(binding.id, deliveryId, 'refused')
       return
@@ -109,20 +119,9 @@ export class OctoOrcaDelivery {
       return
     }
     if (parseOctoStopCommand(message)) {
-      const activeAskers = seam.turnAskerIds(this.host, key)
-      if (
-        group !== null &&
-        activeAskers.length > 0 &&
-        message.from !== binding.ownerUid &&
-        !activeAskers.includes(message.from)
-      ) {
-        await this.inbox.settle(binding.id, deliveryId, 'refused')
-        return
-      }
       const linked = seam.linkedChat(key, binding.botId)
-      const wasIdle = !linked || chatIsIdle(currentChat(this.host.chat), linked.sessionId)
-      await seam.cancel(this.host, key, deliveryId)
-      if (wasIdle) {
+      if (!linked || chatIsIdle(currentChat(this.host.chat), linked.sessionId)) {
+        await this.inbox.settle(binding.id, deliveryId, 'accepted')
         const quote = inlineQuoteOf(message)
         await postOctoEffect(
           connection,
@@ -132,8 +131,36 @@ export class OctoOrcaDelivery {
           () => api.textReply('当前没有正在运行的任务。', signal, quote),
           this.publish
         )
+        return
       }
-      await this.inbox.settle(binding.id, deliveryId, 'accepted')
+      if (
+        group !== null &&
+        message.from !== binding.ownerUid &&
+        !seam.turnAskerIds(this.host, key).includes(message.from)
+      ) {
+        await this.inbox.settle(binding.id, deliveryId, 'refused')
+        return
+      }
+      const turnId = seam.replyTarget(chatPaneKey(linked.sessionId))?.turnId
+      const result: Delivery =
+        turnId == null
+          ? { outcome: 'refused', reason: 'turn_not_running' }
+          : await seam.cancel(this.host, key, deliveryId, turnId)
+      await this.inbox.settle(binding.id, deliveryId, result.outcome)
+      if (result.outcome !== 'accepted') {
+        const text =
+          result.outcome === 'unknown'
+            ? '无法确认任务是否已停止，请在 Orca 中查看。'
+            : formatOctoRefusalCopy(result.reason, result.failure, group === null)
+        await postOctoEffect(
+          connection,
+          this.inbox,
+          { type: message.channelType, id: message.channelId, sourceMessageId: message.id },
+          octoReplyEffect(deliveryId, 'stop-result'),
+          () => api.textReply(text, signal, inlineQuoteOf(message)),
+          this.publish
+        )
+      }
       return
     }
     await this.inbox.settle(binding.id, deliveryId, 'submitting')
@@ -173,6 +200,9 @@ export class OctoOrcaDelivery {
       },
       ...(noteLines.length > 0 ? { note: noteLines.join('\n') } : {}),
       reply: { account: accountOf(binding.id) }
+    }
+    if (!connection.canDispatch) {
+      return
     }
     const result = await seam.start(this.host, key, deliveryId, {
       ...request,
@@ -225,7 +255,7 @@ export class OctoOrcaDelivery {
     await this.inbox.settle(binding.id, deliveryId, delivery.outcome)
   }
 
-  private async reply(connection: OctoConnection): Promise<void> {
+  private async reply(connection: OctoConnection, retries: OctoDeliveryRetries): Promise<void> {
     const { binding } = connection
     const outbox = journal()
     if (!outbox) {
@@ -242,47 +272,21 @@ export class OctoOrcaDelivery {
         if (row.conversation.source !== 'octo' || !row.fill) {
           continue
         }
-        const ok = await sendOctoOutboxReply(
-          { runtime: this.runtime, inbox: this.inbox, publish: this.publish },
-          connection,
-          row
-        )
-        if (ok) {
-          await outbox.sent([{ account, deliveryId: row.deliveryId }])
-        }
+        await retries.run(`reply:${row.conversation.externalId}`, async () => {
+          const ok = await sendOctoOutboxReply(
+            { runtime: this.runtime, inbox: this.inbox, publish: this.publish },
+            connection,
+            row
+          )
+          if (ok) {
+            await outbox.sent([{ account, deliveryId: row.deliveryId }])
+          }
+        })
       }
       if (rows.length < 50) {
         break
       }
       cursor = rows.at(-1)!.deliveryId
-    }
-  }
-}
-
-export async function drainOctoDelivery(
-  delivery: OctoOrcaDelivery,
-  connection: OctoConnection
-): Promise<void> {
-  let backoff = 1000
-  while (connection.canDispatch) {
-    try {
-      if (!(await delivery.drain(connection))) {
-        return
-      }
-      backoff = 1000
-    } catch (error) {
-      if (!connection.canDispatch) {
-        return
-      }
-      if (error instanceof OctoHttpError && error.status === 401) {
-        connection.requireCredentials()
-        return
-      }
-      const retryAfter = error instanceof OctoHttpError ? error.retryAfterMs : 0
-      await delay(Math.min(2 ** 31 - 1, Math.max(backoff, retryAfter)), undefined, {
-        signal: connection.signal
-      }).catch(() => undefined)
-      backoff = Math.min(backoff * 2, 60_000)
     }
   }
 }

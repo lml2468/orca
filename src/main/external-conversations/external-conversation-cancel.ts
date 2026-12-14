@@ -30,6 +30,9 @@ export async function cancelConversation(
   if (signal.aborted) {
     return refused('connectors_disabled')
   }
+  if (!turnIsCurrent()) {
+    return refused('turn_not_running')
+  }
   const id = conversationId(key)
   const settling = seam.chain.cancel(id, 'conversation_cancelled')
   // A queued start links its chat before settling; wait before looking up the chat.
@@ -57,5 +60,5 @@ export async function cancelConversation(
     }
     throw new Error('external_conversation_not_found')
   }
-  return stopChat(currentChat(host.chat), linked.link, signal)
+  return stopChat(currentChat(host.chat), linked.link, signal, turnIsCurrent)
 }

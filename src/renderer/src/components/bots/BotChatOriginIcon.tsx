@@ -33,7 +33,7 @@ function useChatKindLabel({ origin, homeOf }: ChatKind): string {
     case 'home':
       return t('bots.chats.home', 'Home Chat')
     case 'octo':
-      return t('bots.octo.chat', 'Octo conversation')
+      return t('bots.octo.chat', 'OCTO conversation')
     case 'slack':
       return t('bots.chats.kindSlack', 'Slack thread')
     case 'linear':

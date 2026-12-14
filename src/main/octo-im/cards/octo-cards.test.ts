@@ -254,6 +254,7 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
       {
         source: 'octo',
         externalId,
+        bot: { kind: 'bot', botId: binding.botId },
         sessionId: 'sess-1',
         agent: 'antigravity',
         paneKey: 'chat:sess-1',
@@ -289,6 +290,13 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
       }
     }
     const host = {
+      bots: {
+        refusal: () => null,
+        open: async () => {
+          throw new Error('unexpected new chat')
+        },
+        workLinks: async () => []
+      },
       chat: {
         onChanged: () => () => {},
         ensure: async () => host.chat.current(),
@@ -297,7 +305,21 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
           ({
             deps: { store: { getConversation: () => ({ currentFence: 2 }) } },
             currentWork: async () => ({ actionablePrompts: () => [pendingItem] }),
-            publishedWork: () => ({ actionablePrompts: [pendingItem] }),
+            publishedWork: () => ({
+              actionablePrompts: [pendingItem],
+              activeTurnOpener: {
+                body: {
+                  kind: 'message',
+                  connectorConversation: { source: 'octo', externalId },
+                  asker: {
+                    source: 'octo',
+                    userId: 'asker-uid',
+                    role: 'member',
+                    place: { kind: 'channel', id: 'group-1' }
+                  }
+                }
+              }
+            }),
             respondToPrompt: async (_caller: unknown, params: unknown) => {
               responded.push(params)
               return { ok: true, replayed: false, fence: 2, cursor: '1', value: {} }
@@ -316,15 +338,19 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
     })
 
     let canDispatch = false
+    let member = true
     const edits: { cardSeq: number; card: Record<string, unknown> }[] = []
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stub provides the OctoConnection members read by OctoCardActionRouter.
     const conn = {
-      binding,
+      binding: { ...binding },
       signal: new AbortController().signal,
       get canDispatch() {
         return canDispatch
       },
       api: {
+        human: async () => true,
+        group: async () => true,
+        groupMember: async () => member,
         editInteractiveCard: async (
           _t: number,
           _c: string,
@@ -349,7 +375,12 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
       spaceId: 'space-1'
     }
     // Transient unavailability returns retry_later and releases seenEvents so replay succeeds.
-    expect(await router.handle(conn, incompleteAction)).toBe('retry_later')
+    expect(
+      await Promise.all([
+        router.handle(conn, incompleteAction),
+        router.handle(conn, incompleteAction)
+      ])
+    ).toEqual(['retry_later', 'retry_later'])
     canDispatch = true
     expect(await router.handle(conn, incompleteAction)).toBe('settled')
     expect(edits[0]?.cardSeq).toBe(2)
@@ -363,6 +394,13 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
         operatorUid: 'bystander-uid'
       })
     ).toBe('ignored')
+    const submit = { ...incompleteAction, inputs: { q_0: '0', other_1: 'ship it' } }
+    conn.binding.groupUserIds = ['bystander-uid']
+    expect(await router.handle(conn, { ...submit, eventId: 'revoked' })).toBe('ignored')
+    conn.binding.groupUserIds = [...binding.groupUserIds]
+    member = false
+    expect(await router.handle(conn, { ...submit, eventId: 'left' })).toBe('ignored')
+    member = true
     expect(responded).toHaveLength(0)
 
     expect(

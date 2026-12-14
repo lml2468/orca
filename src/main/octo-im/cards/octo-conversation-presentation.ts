@@ -19,17 +19,38 @@ import {
   buildSettledOctoPromptCard,
   parseOctoPromptCardMeta
 } from './octo-prompt-cards'
+import { octoTurn } from './octo-turn'
 import { OctoReasoningTurnSession } from './octo-reasoning-turn-session'
 
 const CARD_BINDING_TTL_SEC = 24 * 60 * 60
 
-export function watchOctoConversationPresentation(deps: {
+type OctoPresentation = {
   connection: OctoConnection
   host: ExternalConversationHost
   seam: ExternalConversationSeam
   inbox: OctoInbox
   publish: () => void
-}): ConversationWatchListener {
+}
+
+export function subscribeOctoPresentation(deps: OctoPresentation) {
+  const listener = watchOctoConversationPresentation(deps)
+  const subscribe = () => deps.seam.watchLocal(deps.host, (event) => listener(event))
+  let release = subscribe()
+  return {
+    refresh() {
+      if (deps.connection.canDispatch) {
+        const previous = release
+        release = subscribe()
+        previous()
+      }
+    },
+    dispose: () => release()
+  }
+}
+
+export function watchOctoConversationPresentation(
+  deps: OctoPresentation
+): ConversationWatchListener {
   const { connection, host, seam, inbox, publish } = deps
   const { binding } = connection
   const allowedOperatorsFor = (externalId: string, channelType: 1 | 2 | 5): string[] => {
@@ -37,9 +58,10 @@ export function watchOctoConversationPresentation(deps: {
       return [binding.ownerUid]
     }
     const askers = seam.turnAskerIds(host, { source: 'octo', externalId })
-    return askers.length > 0
-      ? [...new Set([...askers, binding.ownerUid])]
-      : [...new Set([binding.ownerUid, ...binding.groupUserIds])]
+    return [
+      binding.ownerUid,
+      ...askers.filter((uid) => uid !== binding.ownerUid && binding.groupUserIds.includes(uid))
+    ]
   }
   const activeTurns = new Map<string, OctoReasoningTurnSession>()
   // Serializes snapshot and live prompt publications per conversation so duplicate prompt cards cannot race.
@@ -84,15 +106,26 @@ export function watchOctoConversationPresentation(deps: {
     )
   }
 
-  const settlePromptCards = (externalId: string, promptId: string | null, summary: string) =>
+  const settlePromptCards = (
+    externalId: string,
+    promptId: string | null,
+    summary: string,
+    endedAt?: number
+  ) =>
     runKeyedSerializedOperation(promptQueues, `octo-prompt:${externalId}`, async () => {
       const cards = promptId
         ? await inbox.findCardBindingsByTarget(connection.binding.id, 'prompt', promptId)
         : await inbox.listCardBindingsForConversation(connection.binding.id, externalId, 'prompt')
       for (const entry of cards) {
+        if (entry.externalId !== externalId) {
+          continue
+        }
         const meta = parseOctoPromptCardMeta(entry.metaJson)
+        if (endedAt !== undefined && meta?.turnId && meta.turnId > endedAt) {
+          continue
+        }
+        await inbox.deleteCardBinding(connection.binding.id, entry.cardMessageId)
         if (!meta) {
-          await inbox.deleteCardBinding(connection.binding.id, entry.cardMessageId)
           continue
         }
         try {
@@ -104,9 +137,8 @@ export function watchOctoConversationPresentation(deps: {
             entry.cardSeq + 1,
             connection.signal
           )
-          await inbox.deleteCardBinding(connection.binding.id, entry.cardMessageId)
         } catch {
-          // Retain binding for subsequent settlement or TTL pruning on transient HTTP failure.
+          // The card is already inactive even if OCTO cannot update its display.
         }
       }
     })
@@ -126,16 +158,18 @@ export function watchOctoConversationPresentation(deps: {
           'prompt',
           promptId
         )
-        if (existing.length > 0) {
-          return
-        }
-        const rich = await seam.readPrompt(host, pane.conversation, promptId)
-        if (!rich) {
+        if (existing.some((entry) => entry.externalId === externalId)) {
           return
         }
         const capabilities = await connection.api
           .cardCapabilities(connection.signal)
           .catch(() => null)
+        const rich = await seam.readPrompt(host, pane.conversation, promptId)
+        const turn = octoTurn(seam, host, externalId, binding.botId)
+        if (!connection.canDispatch || !rich || turn?.paneKey !== pane.paneKey) {
+          return
+        }
+        const allowedUids = allowedOperatorsFor(externalId, channelType)
         if (
           capabilities?.interactionEnabled &&
           (rich.kind === 'approval' || rich.kind === 'question')
@@ -157,6 +191,9 @@ export function watchOctoConversationPresentation(deps: {
               }),
               publish
             )
+            if (sent.result === 'uncertain') {
+              return
+            }
             if (sent.result === 'sent' && sent.messageId) {
               await inbox.saveCardBinding({
                 binding: connection.binding.id,
@@ -166,8 +203,13 @@ export function watchOctoConversationPresentation(deps: {
                 channelId,
                 kind: 'prompt',
                 targetId: promptId,
-                allowedUids: allowedOperatorsFor(externalId, channelType),
-                metaJson: JSON.stringify(built.meta),
+                allowedUids,
+                metaJson: JSON.stringify({
+                  ...built.meta,
+                  sessionId: turn.sessionId,
+                  turnItemId: turn.turnItemId,
+                  turnId: turn.turnId
+                }),
                 cardSeq: 1,
                 expiresAt: Math.floor(Date.now() / 1000) + CARD_BINDING_TTL_SEC
               })
@@ -198,7 +240,7 @@ export function watchOctoConversationPresentation(deps: {
         if (item.working && item.turnId !== null) {
           startTurn(item, item.turnId)
         }
-        if (item.prompt) {
+        if (item.prompt?.raisedBy === 'conversation') {
           activeTurns.get(item.conversation.externalId)?.onPromptWaiting()
           void presentPrompt(item, item.prompt.promptId).catch(() => undefined)
         }
@@ -221,7 +263,7 @@ export function watchOctoConversationPresentation(deps: {
       if (turn && turn.paneKey === event.paneKey) {
         turn.onWorkers(event.active, event.open)
       }
-    } else if (event.kind === 'prompt') {
+    } else if (event.kind === 'prompt' && event.prompt.raisedBy === 'conversation') {
       const turn = activeTurns.get(externalId)
       if (event.answered) {
         turn?.onPromptCleared()
@@ -253,7 +295,12 @@ export function watchOctoConversationPresentation(deps: {
         }
         activeTurns.delete(externalId)
       }
-      void settlePromptCards(externalId, null, '本轮会话已结束').catch(() => undefined)
+      void settlePromptCards(
+        externalId,
+        null,
+        '本轮会话已结束',
+        event.kind === 'turn-ended' ? (event.turnId ?? event.at) : undefined
+      ).catch(() => undefined)
     }
   }
 }

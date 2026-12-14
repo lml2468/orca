@@ -105,7 +105,10 @@ export class OctoConnection {
     }
     try {
       return await this.deps.onCardAction(this, action)
-    } catch {
+    } catch (error) {
+      if (error instanceof OctoHttpError && error.status === 401) {
+        this.requireCredentials()
+      }
       return 'retry_later'
     }
   }
@@ -215,8 +218,11 @@ export class OctoConnection {
           }
           if (isOctoWsBotEventFrame(raw)) {
             const action = parseOctoWsCardAction(raw, this.binding.robotId, this.binding.spaceId)
-            if (action && this.canDispatch) {
-              await this.dispatchCardAction(action)
+            if (
+              action &&
+              (!this.canDispatch || (await this.dispatchCardAction(action)) === 'retry_later')
+            ) {
+              return false
             }
             return !signal.aborted && this.deps.isActive()
           }

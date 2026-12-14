@@ -17,10 +17,20 @@ export type OctoBindingInput = {
   botId: string
   apiUrl: string
   token: string
-  groupUserIds: string[]
+  groupUserIds?: string[]
+}
+
+export type OctoMemberChange = Pick<
+  OctoBindingView,
+  'apiUrl' | 'robotId' | 'spaceId' | 'ownerUid'
+> & {
+  botId: string
+  add: string[]
+  remove: string[]
 }
 
 export type OctoConnectorApi = {
+  changeMembers(input: OctoMemberChange): Promise<OctoBindingView>
   status(botId: string): Promise<OctoBindingView | null>
   save(input: OctoBindingInput): Promise<OctoBindingView>
   pause(botId: string, paused: boolean): Promise<OctoBindingView>

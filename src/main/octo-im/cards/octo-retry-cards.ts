@@ -8,6 +8,7 @@ export const OCTO_TURN_RETRY_ACTION_ID = 'orca_turn_retry'
 export type OctoRetryCardMeta = {
   kind: 'retry'
   errorText: string
+  sessionId?: string
   askerUid: string
 }
 
@@ -15,6 +16,7 @@ const octoRetryCardMetaSchema = lazyZodSchema(() =>
   z.object({
     kind: z.literal('retry'),
     errorText: z.string(),
+    sessionId: z.string().optional(),
     askerUid: z.string()
   })
 )

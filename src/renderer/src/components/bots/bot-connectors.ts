@@ -12,7 +12,8 @@ import {
   subscribeLocalRuntimeCapabilityObservation
 } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
 import { IMESSAGE_HOST_CAPABILITY } from '../../../../shared/connector-imessage-contract'
-import { MessageCircle, Webhook } from 'lucide-react'
+import { localOctoApi, useBotOcto } from '@/lib/bot-octo-state'
+import { MessageCircle, MessageSquare, Webhook } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useBotDiscord } from '@/lib/bot-discord-state'
 import { useBotGitHub } from '@/lib/bot-github-state'
@@ -41,6 +42,7 @@ import { useWebhooksConnector } from './webhooks/use-webhooks-connector'
 export type BotConnector = {
   id:
     | 'imessage'
+    | 'octo'
     | 'slack'
     | 'discord'
     | 'telegram'
@@ -55,6 +57,16 @@ export type BotConnector = {
   available: boolean
   /** link: an account the connector list links. chat: set up by asking the bot in its Chat. */
   add: 'link' | 'chat'
+}
+
+export const OCTO_CONNECTOR: BotConnector = {
+  id: 'octo',
+  get label() {
+    return translate('bots.octo.title', 'OCTO')
+  },
+  Icon: MessageSquare,
+  available: true,
+  add: 'link'
 }
 
 /** Where people can reach a bot, in the order every connector list shows them. */
@@ -158,12 +170,14 @@ export function botsLinkSummary(bots: readonly Bot[], id: 'discord' | 'telegram'
  * answers with its hooks; until then, or with webhooks off, they're not offered.
  */
 export function useBotConnectorState(bot: Bot): {
+  octoMembers: number
   /** The registry, less webhooks while they aren't offered. */
   catalog: readonly BotConnector[]
   available: (connector: BotConnector) => boolean
   added: (connector: BotConnector) => boolean
 } {
   const t = useTranslate()
+  const octo = useBotOcto(bot)
   const supported = useIMessageSupported(bot.hostId)
   const linkedId = imessageState.useView(bot.hostId, supported)?.botId ?? null
   const catalog: readonly BotConnector[] = supported
@@ -183,20 +197,31 @@ export function useBotConnectorState(bot: Bot): {
   // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
   return {
-    catalog: catalog.filter(
+    octoMembers:
+      octo && typeof octo === 'object'
+        ? octo.groupUserIds.filter((uid) => uid !== octo.ownerUid).length
+        : 0,
+    catalog: (typeof octo === 'string' || !localOctoApi(bot)
+      ? catalog
+      : [...catalog, OCTO_CONNECTOR]
+    ).filter(
       (connector) =>
         (connector.id !== 'webhooks' || webhooks !== null) &&
         (connector.id !== 'telegram' || accountAvailable(connector)) &&
         (connector.id !== 'lark' || accountAvailable(connector))
     ),
     available: (connector) =>
-      connector.id === 'webhooks'
-        ? webhooks !== null
-        : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
+      connector.id === 'octo'
+        ? Boolean(localOctoApi(bot))
+        : connector.id === 'webhooks'
+          ? webhooks !== null
+          : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
     added: (connector) =>
-      connector.id === 'webhooks'
-        ? webhooks === 'added'
-        : connectorAdded(bot, connector.id, supported ? linkedId : null)
+      connector.id === 'octo'
+        ? Boolean(octo)
+        : connector.id === 'webhooks'
+          ? webhooks === 'added'
+          : connectorAdded(bot, connector.id, supported ? linkedId : null)
   }
 }
 

@@ -173,12 +173,14 @@ export class OctoInboxStore {
       .run(binding, eventId, Math.floor(Date.now() / 1000))
   }
 
-  next(binding: string): OctoInboxEntry | null {
+  next(binding: string, blocked: string[] = []): OctoInboxEntry | null {
     const row = this.db
       .prepare(`SELECT delivery_id, body, state FROM octo_inbox
       WHERE binding=? AND state IN ('queued','submitting')
+      AND json_array(binding, json_extract(body, '$.channelType'), json_extract(body, '$.channelId'))
+        NOT IN (SELECT value FROM json_each(?))
       ORDER BY timestamp,seq,delivery_id LIMIT 1`)
-      .get(binding)
+      .get(binding, JSON.stringify(blocked))
     return row
       ? {
           deliveryId: String(row.delivery_id),

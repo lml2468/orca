@@ -117,7 +117,12 @@ export async function sendOctoOutboxReply(
         const askerUid = source.askerUid ?? source.quote?.from_uid ?? binding.ownerUid
         const allowedUids =
           channelType === 1 ? [binding.ownerUid] : [...new Set([askerUid, binding.ownerUid])]
-        const meta: OctoRetryCardMeta = { kind: 'retry', errorText: cardText, askerUid }
+        const meta: OctoRetryCardMeta = {
+          kind: 'retry',
+          sessionId: row.sessionId,
+          errorText: cardText,
+          askerUid
+        }
         await inbox.saveCardBinding({
           binding: binding.id,
           cardMessageId: sent.messageId,

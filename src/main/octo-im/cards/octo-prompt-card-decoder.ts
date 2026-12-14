@@ -39,7 +39,11 @@ export type OctoQuestionCardMeta = {
   questions: OctoQuestionFieldMeta[]
 }
 
-export type OctoPromptCardMeta = OctoApprovalCardMeta | OctoQuestionCardMeta
+export type OctoPromptCardMeta = (OctoApprovalCardMeta | OctoQuestionCardMeta) & {
+  sessionId?: string
+  turnItemId?: string
+  turnId?: number
+}
 
 const octoOptionMetaSchema = lazyZodSchema(() =>
   z.object({
@@ -54,12 +58,18 @@ const octoPromptCardMetaSchema = lazyZodSchema(() =>
     z.object({
       kind: z.literal('approval'),
       promptId: z.string(),
+      sessionId: z.string().optional(),
+      turnItemId: z.string().optional(),
+      turnId: z.number().int().positive().optional(),
       title: z.string(),
       options: z.array(octoOptionMetaSchema)
     }),
     z.object({
       kind: z.literal('question'),
       promptId: z.string(),
+      sessionId: z.string().optional(),
+      turnItemId: z.string().optional(),
+      turnId: z.number().int().positive().optional(),
       title: z.string(),
       maxInputBytes: z.number().int().positive().default(RICH_PROMPT_ANSWER_MAX_BYTES),
       questions: z.array(

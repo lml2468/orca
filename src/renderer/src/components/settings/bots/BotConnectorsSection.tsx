@@ -8,7 +8,12 @@ import {
   type BotConnectorEntry,
   useBotConnectorInventory
 } from '@/components/bots/bot-connector-entries'
-import { ACCOUNT_CONNECTORS, useBotConnectorAvailable } from '@/components/bots/bot-connectors'
+import { refreshOcto, localOctoApi } from '@/lib/bot-octo-state'
+import {
+  ACCOUNT_CONNECTORS,
+  OCTO_CONNECTOR,
+  useBotConnectorAvailable
+} from '@/components/bots/bot-connectors'
 import {
   BotComposioAppRow,
   BotComposioProblemRow
@@ -67,6 +72,10 @@ function BotConnectorEntryCard({
       return <BotLinearCard bot={bot} linear={entry.linear} title={title} />
     case 'discord':
       return <BotDiscordCard bot={bot} server={entry.discord} title={title} />
+    case 'octo': {
+      const api = localOctoApi(bot)
+      return api ? <OctoConnectorCard bot={bot} api={api} view={entry.octo} title={title} /> : null
+    }
     case 'imessage':
       return <BotIMessageCard bot={bot} card={entry.imessage} />
     case 'telegram':
@@ -109,9 +118,11 @@ function NoConnectors({ bot, onAdd }: { bot: Bot; onAdd: (() => void) | null }):
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
       <div className="flex gap-2">
-        {ACCOUNT_CONNECTORS.filter((connector) => available(connector)).map((connector) => (
-          <BotAppBrandLogo key={connector.id} app={connector} />
-        ))}
+        {(localOctoApi(bot) ? [...ACCOUNT_CONNECTORS, OCTO_CONNECTOR] : ACCOUNT_CONNECTORS)
+          .filter((connector) => available(connector))
+          .map((connector) => (
+            <BotAppBrandLogo key={connector.id} app={connector} />
+          ))}
       </div>
       <p className="max-w-64 text-xs leading-5 text-muted-foreground">
         {t(
@@ -189,7 +200,7 @@ export function BotConnectorsSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const webhooks = useWebhooksConnector(bot)
-  const inventory = useBotConnectorInventory(bot, 'apps')
+  const inventory = useBotConnectorInventory(bot, 'apps', readOnly)
   const entries = inventory.entries.filter(
     (entry) => entry.kind !== 'webhooks' || webhooks === 'added'
   )
@@ -215,9 +226,17 @@ export function BotConnectorsSection({
       openBotConnectorPage(null)
     }
   }
-  const octoApi =
-    !readOnly && (bot.hostId ?? 'local') === 'local' ? window.api.octoConnector : undefined
-  const octo = octoApi ? <OctoConnectorCard key={bot.id} api={octoApi} botId={bot.id} /> : null
+  const octoNotice = inventory.octoFailed ? (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-2 px-3 text-xs text-muted-foreground"
+    >
+      {t('bots.octo.readError', 'Could not load the OCTO connection.')}
+      <Button variant="outline" size="xs" onClick={() => refreshOcto(bot.id)}>
+        {t('bots.octo.retry', 'Retry')}
+      </Button>
+    </div>
+  ) : null
   return (
     <AddConnectorButton
       bot={bot}
@@ -225,8 +244,14 @@ export function BotConnectorsSection({
         entries.length === 0 ? (
           <section className="flex flex-col gap-0.5">
             <BotConnectorsHostNotice bot={bot} />
-            <NoConnectors bot={bot} onAdd={readOnly ? null : open} />
-            {octo}
+            {octoNotice ??
+              (inventory.unresolved.includes('octo') ? (
+                <p role="status" className="p-3 text-xs text-muted-foreground">
+                  {t('bots.octo.loading', 'Checking connections…')}
+                </p>
+              ) : (
+                <NoConnectors bot={bot} onAdd={readOnly ? null : open} />
+              ))}
           </section>
         ) : (
           <section className="flex flex-col gap-0.5" onKeyDown={onKeyDown}>
@@ -238,7 +263,7 @@ export function BotConnectorsSection({
                 <>
                   <BotCloudSignInNotice bot={bot} webhooks={webhooks === 'added'} />
                   <BotConnectorsHostNotice bot={bot} />
-                  {octo}
+                  {octoNotice}
                 </>
               }
             >
