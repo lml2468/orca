@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { DeliveryReceipts } from '../../external-conversations/external-conversation-delivery-receipts'
 import { writeLink } from '../../external-conversations/external-conversation-links'
@@ -197,7 +197,11 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
     })
   })
 
+  afterEach(() => vi.useRealTimers())
+
   it('rolls back transient retry_later events, renders incomplete draft feedback, and settles via real ExternalConversationSeam.answer', async () => {
+    const now = 1_806_200_100
+    vi.useFakeTimers({ toFake: ['Date'], now: now * 1000 })
     const dir = mkdtempSync(join(tmpdir(), 'orca-octo-cards-'))
     const store = new OctoInboxStore(join(dir, 'inbox.sqlite'))
     const inbox = wrapInbox(store)
@@ -227,7 +231,7 @@ describe('Octo card wire security, codecs, and real seam action routing', () => 
       allowedUids: ['asker-uid', 'owner-uid'],
       metaJson: JSON.stringify(built.meta),
       cardSeq: 1,
-      expiresAt: Math.floor(Date.now() / 1000) + 600
+      expiresAt: now + 600
     })
 
     const folders: Record<string, { id: string; externalConversations?: unknown }> = {

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { latestStructuredAgentSessionFailure } from '../../../shared/agent-session/requests/structured-agent-session-latest-request'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { ANTIGRAVITY_ACP_DIALECT } from '../../acp/acp-dialects/antigravity-dialect'
@@ -41,7 +41,11 @@ function wrapInbox(store: OctoInboxStore): OctoInbox {
 }
 
 describe('Octo reasoning card_seq recovery, ACP typed failure causes, and one-time permission seeding', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('restores monotonic card_seq across reconnects and falls back to compact terminal frame on HTTP 400', async () => {
+    const now = 1_806_200_100
+    vi.useFakeTimers({ toFake: ['Date'], now: now * 1000 })
     const dbPath = join(mkdtempSync(join(tmpdir(), 'orca-octo-seq-')), 'inbox.sqlite')
     const store = new OctoInboxStore(dbPath)
     const inbox = wrapInbox(store)
@@ -57,7 +61,7 @@ describe('Octo reasoning card_seq recovery, ACP typed failure causes, and one-ti
       allowedUids: ['asker-uid', 'owner-uid'],
       metaJson: JSON.stringify({ turnId: 42 }),
       cardSeq: 5,
-      expiresAt: Math.floor(Date.now() / 1000) + 600
+      expiresAt: now + 600
     })
 
     const sentSeqs: { seq: number; state: string; transient?: boolean; title: string }[] = []

@@ -57,7 +57,10 @@ export function fenceDesktopOctoConnector(): void {
 }
 
 export function stopDesktopOctoConnector(): void {
+  if (!connector) {
+    return
+  }
   powerMonitor.removeListener('resume', resumeDesktopOctoConnector)
-  connector?.close()
+  connector.close()
   connector = undefined
 }
