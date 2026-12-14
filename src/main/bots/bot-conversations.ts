@@ -13,6 +13,7 @@ import type {
 } from '../external-conversations/external-conversation-bots'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeBotChats, startBotSession } from './bot-chat-session'
+import { handleBotItemAskPress, runtimeBotItemAskPress } from './bot-item-ask-press'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
@@ -39,6 +40,7 @@ export function botConversations(deps: {
     permissionMode?: AgentChatPermissionMode
   ) => Promise<string>
   botWork: Pick<BotWorkRecord, 'pullRequests'>
+  pressItemAsk?: ConversationBots['pressItemAsk']
 }): ConversationBots {
   const find = (botId: string) => deps.bots.list().find((entry) => entry.id === botId)
   return {
@@ -82,7 +84,8 @@ export function botConversations(deps: {
             })
             return link.success ? [link.data] : []
           })
-        : []
+        : [],
+    ...(deps.pressItemAsk ? { pressItemAsk: deps.pressItemAsk } : {})
   }
 }
 
@@ -94,6 +97,7 @@ export function runtimeBotConversations(runtime: OrcaRuntimeService): Conversati
     // Stamped as it is made, so whose its work is never waits on its first message being read.
     startSession: (bot, actsFor, permissionMode) =>
       startBotSession(runtime, bot, { background: true, actsFor: { actsFor }, permissionMode }),
-    botWork: runtime.botWork
+    botWork: runtime.botWork,
+    pressItemAsk: (input) => handleBotItemAskPress(runtimeBotItemAskPress(runtime), input)
   })
 }

@@ -135,11 +135,6 @@ export class ExternalConversationSeam {
     )
   }
 
-  /** Whether a chat's current or next turn is a connector's delivery, not its owner's. */
-  deliveredTurn(sessionId: string): boolean {
-    return this.chatDeliveries.pending(sessionId)
-  }
-
   /** Whether the chat's running turn is its conversation's, so workers it starts report there too: a
    *  turn the owner typed that the Slack mirror posted to the thread is the thread's ask as well. */
   conversationTurn(chats: ConversationChatHost | undefined, sessionId: string): boolean {
@@ -208,16 +203,20 @@ export class ExternalConversationSeam {
         }
         const deliverySignal = message.signal ? AbortSignal.any([signal, message.signal]) : signal
         deliverySignal.throwIfAborted()
-        const chat = await botChatFor(this.deps.store, host.bots, key, target, message)
+        const delivered = { ...message, text: prompt, deliveryId }
+        const chat = await botChatFor(
+          this.deps.store,
+          host.bots,
+          key,
+          target,
+          delivered,
+          deliverySignal
+        )
         return 'outcome' in chat
           ? chat
-          : this.deliverToChat(
-              host,
-              key,
-              chat,
-              { ...message, text: prompt, deliveryId },
-              deliverySignal
-            ).then((delivered) => this.goneChats.settle(key, delivered))
+          : this.deliverToChat(host, key, chat, delivered, deliverySignal).then((result) =>
+              this.goneChats.settle(key, result)
+            )
       })
     const initial = await this.deps.receipts.run(
       key,
@@ -288,7 +287,9 @@ export class ExternalConversationSeam {
 
   /** Which side began the chat's latest turn, as its host admitted the message. */
   messageAdmitted(message: AdmittedMessage): void {
-    recordAdmittedTurn(this.deps, message)
+    if (recordAdmittedTurn(this.deps, message)) {
+      this.deps.slackMirror?.()?.admitted(message)
+    }
   }
 
   private unlinked(dropped: LinkedConversation): void {
@@ -336,7 +337,7 @@ export class ExternalConversationSeam {
     signal: AbortSignal
   ): Promise<Delivery> {
     const chat = link.bot
-      ? await botChatFor(this.deps.store, host.bots, key, link.bot, message)
+      ? await botChatFor(this.deps.store, host.bots, key, link.bot, message, signal)
       : linkedChat(workspace.worktreeId, link)
     return 'outcome' in chat
       ? chat

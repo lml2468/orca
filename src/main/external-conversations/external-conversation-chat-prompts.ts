@@ -14,6 +14,7 @@ import {
   agentSessionPromptQuestions,
   type AgentSessionQuestionAnswer
 } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
+import { formatConnectorApprovalSummary } from './external-conversation-approval-summary'
 import { refusalOf } from './external-conversation-chain'
 import {
   callerFor,
@@ -121,7 +122,9 @@ export function pendingChatPrompt(
         : {})
     }
   }
-  const summary = body.description || body.detail
+  const summary = formatConnectorApprovalSummary(body, tool, {
+    markdown: link.source !== 'telegram'
+  })
   return {
     kind: 'approval',
     promptId,

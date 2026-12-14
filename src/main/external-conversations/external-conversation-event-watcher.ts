@@ -30,7 +30,7 @@ export function watchConversationEvents(
     chatTurnDelivery: (sessionId, turnAt) => deliveries.started(sessionId, turnAt),
     chatTurnWaiting: (sessionId) => deliveries.waiting(sessionId),
     workLinks: async (link) => (await host.bots?.workLinks(link)) ?? [],
-    workerActivities: (links) => conversationWorkerActivities(host, links),
+    workerActivities: (links, options) => conversationWorkerActivities(host, links, options),
     promptsAudience: () => deps.promptsAudience?.() === true,
     mirrorTurn: (sessionId) => deps.slackMirror?.()?.turnEnded(sessionId) ?? null,
     replyFill: () => deps.replyFill?.() ?? null,

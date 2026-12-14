@@ -1,7 +1,16 @@
 import type { NativeChatAgent } from '../agent-launch/permissions/agent-chat-permission-support'
 
 /** Where a connector conversation comes from. */
-export const CONNECTOR_SOURCES = ['slack', 'github', 'linear', 'discord', 'octo'] as const
+export const CONNECTOR_SOURCES = [
+  'slack',
+  'github',
+  'linear',
+  'discord',
+  'telegram',
+  'lark',
+  'imessage',
+  'octo'
+] as const
 export type ConnectorSource = (typeof CONNECTOR_SOURCES)[number]
 
 /** How agent-facing text names where a conversation comes from. */
@@ -10,6 +19,9 @@ export const CONNECTOR_SOURCE_NAMES: Record<ConnectorSource, string> = {
   github: 'GitHub',
   linear: 'Linear',
   discord: 'Discord',
+  telegram: 'Telegram',
+  lark: 'Feishu / Lark',
+  imessage: 'iMessage',
   octo: 'Octo'
 }
 
@@ -19,10 +31,10 @@ export function conversationPlaceText(link: { source: ConnectorSource; place?: s
   if (!link.place) {
     return `the ${source} conversation that woke you`
   }
-  if (link.source === 'octo') {
-    return `${link.place} on Octo`
-  }
-  return link.source === 'slack' || link.source === 'discord'
+  return link.source === 'slack' ||
+    link.source === 'discord' ||
+    link.source === 'telegram' ||
+    link.source === 'lark'
     ? `the ${source} thread in ${link.place}`
     : `${link.place} on ${source}`
 }
@@ -100,7 +112,7 @@ export type ExternalConversationLink = {
   /** Slack bot threads: the bot left the thread when someone asked, so replies that don't mention
    *  it never reach it. Main-process data: clients ignore it. */
   muted?: true
-  /** The turn (as its conversation numbers it) whose "I've left this thread" line Orca still owes
+  /** The turn (as its conversation numbers it) whose "Left this thread" line Orca still owes
    *  the thread, saved with the mute so a restart still posts it. Main-process data. */
   leaveLine?: number
   /** Set once a channel's initial default permission mode has been applied to this session, so a

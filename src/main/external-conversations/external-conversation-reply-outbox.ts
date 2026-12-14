@@ -16,6 +16,7 @@ import {
 import { usageLimitReplyPause } from './external-conversation-reply-pause'
 import { liveEmptyTurnRetry } from './external-conversation-reply-empty-retry'
 import { ConnectorReplyRecovery } from './external-conversation-reply-recovery'
+import { savedSlackLeave } from './connector-acknowledgement'
 
 /** The reply outbox's fill, boot recovery and watch (design item 125), for one enabled seam. */
 export function connectorReplyOutbox(
@@ -23,6 +24,8 @@ export function connectorReplyOutbox(
   runtime: {
     getConnectorCloud?: () => { repliesFilled(): void } | null
     octoRepliesFilled?: () => void
+    telegramHost?: { repliesFilled(): void } | null
+    larkHost?: { repliesFilled(): void } | null
     structuredAgentSessionLaunchContinuation?: { continued: Promise<unknown> }
   },
   signal: AbortSignal
@@ -31,6 +34,8 @@ export function connectorReplyOutbox(
   const filled = () => {
     runtime.getConnectorCloud?.()?.repliesFilled()
     runtime.octoRepliesFilled?.()
+    runtime.telegramHost?.repliesFilled()
+    runtime.larkHost?.repliesFilled()
   }
   const usageLimitDisposition = async (sessionId: string, turnItemId: string) =>
     getStructuredAgentSessionHost()?.usageLimitContinue.disposition(sessionId, turnItemId)
@@ -45,7 +50,8 @@ export function connectorReplyOutbox(
     journalAskedByOwner(async (sessionId) =>
       getStructuredAgentSessionHost()?.journalReads(sessionId)
     ),
-    retry
+    retry,
+    ({ externalId }, turn) => savedSlackLeave(store, externalId, turn)
   )
   const recovery = new ConnectorReplyRecovery({
     journal,
