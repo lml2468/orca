@@ -141,22 +141,22 @@ export const MOBILE_WEB_APP_BUNDLE_SCRIPT_SWEEP = [
   ['./h/[hostId]/agent-history/[worktreeId].tsx', 11],
   ['./h/[hostId]/automations.tsx', 16],
   ['./h/[hostId]/edit.tsx', 18],
-  ['./h/[hostId]/files/[worktreeId].tsx', 21],
-  ['./h/[hostId]/files/preview/[worktreeId].tsx', 28],
-  ['./h/[hostId]/group/[groupId].tsx', 35],
-  ['./h/[hostId]/history/[worktreeId].tsx', 36],
-  ['./h/[hostId]/index.tsx', 46],
-  ['./h/[hostId]/items/[worktreeId].tsx', 46],
-  ['./h/[hostId]/mcp.tsx', 48],
-  ['./h/[hostId]/new-workspace.tsx', 53],
-  ['./h/[hostId]/pr/[worktreeId].tsx', 54],
-  ['./h/[hostId]/review/[worktreeId].tsx', 62],
-  ['./h/[hostId]/session/[worktreeId].tsx', 83],
-  ['./h/[hostId]/shared/[environmentId]/[sessionId].tsx', 92],
-  ['./h/[hostId]/shared/[environmentId]/index.tsx', 93],
-  ['./h/[hostId]/source-control/[worktreeId].tsx', 95],
-  ['./h/[hostId]/tasks.tsx', 100],
-  ['./h/_layout.tsx', 103]
+  ['./h/[hostId]/files/[worktreeId].tsx', 30],
+  ['./h/[hostId]/files/preview/[worktreeId].tsx', 38],
+  ['./h/[hostId]/group/[groupId].tsx', 46],
+  ['./h/[hostId]/history/[worktreeId].tsx', 47],
+  ['./h/[hostId]/index.tsx', 59],
+  ['./h/[hostId]/items/[worktreeId].tsx', 61],
+  ['./h/[hostId]/mcp.tsx', 65],
+  ['./h/[hostId]/new-workspace.tsx', 69],
+  ['./h/[hostId]/pr/[worktreeId].tsx', 70],
+  ['./h/[hostId]/review/[worktreeId].tsx', 81],
+  ['./h/[hostId]/session/[worktreeId].tsx', 107],
+  ['./h/[hostId]/shared/[environmentId]/[sessionId].tsx', 117],
+  ['./h/[hostId]/shared/[environmentId]/index.tsx', 115],
+  ['./h/[hostId]/source-control/[worktreeId].tsx', 117],
+  ['./h/[hostId]/tasks.tsx', 122],
+  ['./h/_layout.tsx', 127]
 ]
 
 const sweptScripts = MOBILE_WEB_APP_BUNDLE_SCRIPT_SWEEP.map(([, scripts]) => scripts)
@@ -166,8 +166,8 @@ export const MOBILE_WEB_APP_BUNDLE_ROUTE_SCRIPT_SPREAD = sweptScripts
   .slice(1)
   .map((scripts, index) => scripts - sweptScripts[index])
 
-// Allow four chunks of measured refactor-only drift per head, never cumulative; larger change requires fresh sweep rather than inflated margin.
-export const MOBILE_WEB_APP_BUNDLE_SCRIPT_MARGIN = 4
+// The measured bundle uses 255 of the phone shell's 256 asset slots, leaving room for one more chunk.
+export const MOBILE_WEB_APP_BUNDLE_SCRIPT_MARGIN = 1
 
 // Ceiling is swept maximum+margin, flat below sweep length, growing by worst measured route beyond it; test both excess and unused headroom.
 // Route count remains sole term: a deferred engine must be one artifact, not admit a library's per-type chunks through a new allowance. Entry closure budget below catches collapsed splitting.
