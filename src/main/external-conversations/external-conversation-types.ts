@@ -123,8 +123,6 @@ export type ConnectorMessage = {
   text: string
   signal?: AbortSignal
   asker?: ConnectorAsker
-  /** Local attachment-store images already admitted by a desktop connector. */
-  images?: readonly string[]
   note?: string
   memorySource?: string
   /** When it was sent and how long it waited for this machine, from a cloud that says. */

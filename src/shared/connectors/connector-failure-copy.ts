@@ -63,6 +63,13 @@ export function connectorFailureSentence(
         : `The folder is missing on ${ownersMachine}.`
     case 'unconfirmed':
       return `Lost track of this on ${ownersMachine}. It may still finish. Check Orca.`
+    case 'network_or_service':
+    case 'context_full':
+    case 'model_unavailable':
+    case 'session_busy_or_locked':
+    case 'attachment_rejected':
+    case 'safety_or_policy':
+    case 'process_exited':
     case 'agent_error':
       return `${agent} ran into an error, so ${actor} stopped. Send again to retry.`
   }
