@@ -3,6 +3,7 @@ import {
   PROVIDER_FRAME_PAYLOAD_LIMITS
 } from '../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 import {
+  ANTIGRAVITY_PREDICTION_PERMISSION_DENIED_FRAME_KIND,
   agentSessionFailureFact,
   providerDiagnostic
 } from '../../../shared/agent-session/failures/agent-session-failure'
@@ -198,7 +199,8 @@ export class AcpTurnFailures {
       written.usageLimited === usageLimited &&
       written.usageLimit?.resetsAt === limit?.resetsAt &&
       written.usageLimit?.window === limit?.window &&
-      written.failureCause === evidence.failureCause
+      written.failureCause === evidence.failureCause &&
+      written.predictionPermissionDenied === evidence.predictionPermissionDenied
     ) {
       return []
     }
@@ -237,11 +239,16 @@ export class AcpTurnFailures {
                   )
                 }),
                 // The agent's own line, under Details, behind the sentence drawn from it.
-                ...(evidence.frame && {
+                ...((evidence.frame || evidence.predictionPermissionDenied) && {
                   providerFrame: {
                     provider: this.agentName ?? 'agent',
-                    kind: 'failure-notice',
-                    payload: boundPayload(evidence.frame, PROVIDER_FRAME_PAYLOAD_LIMITS)
+                    kind: evidence.predictionPermissionDenied
+                      ? ANTIGRAVITY_PREDICTION_PERMISSION_DENIED_FRAME_KIND
+                      : 'failure-notice',
+                    payload: boundPayload(
+                      evidence.frame ?? diagnostic?.text ?? '',
+                      PROVIDER_FRAME_PAYLOAD_LIMITS
+                    )
                   }
                 })
               })

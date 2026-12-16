@@ -17,25 +17,21 @@ import { usageLimitReplyPause } from './external-conversation-reply-pause'
 import { liveEmptyTurnRetry } from './external-conversation-reply-empty-retry'
 import { ConnectorReplyRecovery } from './external-conversation-reply-recovery'
 import { savedSlackLeave } from './connector-acknowledgement'
+import { wakeReplyDrainers, type ReplyDrainers } from './connector-replies-filled'
 
 /** The reply outbox's fill, boot recovery and watch (design item 125), for one enabled seam. */
 export function connectorReplyOutbox(
   store: ExternalConversationLinkStore,
-  runtime: {
-    getConnectorCloud?: () => { repliesFilled(): void } | null
+  runtime: ReplyDrainers & {
     octoRepliesFilled?: () => void
-    telegramHost?: { repliesFilled(): void } | null
-    larkHost?: { repliesFilled(): void } | null
     structuredAgentSessionLaunchContinuation?: { continued: Promise<unknown> }
   },
   signal: AbortSignal
 ): { fill: ConversationReplyFill; admitted: (sessionId: string) => void } {
   const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
   const filled = () => {
-    runtime.getConnectorCloud?.()?.repliesFilled()
+    wakeReplyDrainers(runtime)
     runtime.octoRepliesFilled?.()
-    runtime.telegramHost?.repliesFilled()
-    runtime.larkHost?.repliesFilled()
   }
   const usageLimitDisposition = async (sessionId: string, turnItemId: string) =>
     getStructuredAgentSessionHost()?.usageLimitContinue.disposition(sessionId, turnItemId)
@@ -60,7 +56,10 @@ export function connectorReplyOutbox(
       getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId) != null,
     isBot: (sessionId) =>
       findLinksForSession(store, sessionId).some(({ link }) => Boolean(link.bot)),
-    agentOf: (sessionId) => findLinkForSession(store, sessionId)?.link.agent ?? '',
+    agentOf: (sessionId) =>
+      getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)?.provider ??
+      findLinkForSession(store, sessionId)?.link.agent ??
+      '',
     fillTurn: fill,
     filled,
     usageLimitDisposition,

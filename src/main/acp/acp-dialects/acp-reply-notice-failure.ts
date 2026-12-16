@@ -28,7 +28,12 @@ export function acpReplyNoticeFailure(
     | Partial<
         Pick<
           AcpTurnEnding,
-          'failureDetail' | 'failureFrame' | 'stopReason' | 'usageLimit' | 'failureCause'
+          | 'failureDetail'
+          | 'failureFrame'
+          | 'stopReason'
+          | 'usageLimit'
+          | 'failureCause'
+          | 'predictionPermissionDenied'
         >
       >
     | undefined,

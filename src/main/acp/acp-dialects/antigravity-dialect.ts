@@ -18,8 +18,9 @@ import { acpReplyNoticeFailure } from './acp-reply-notice-failure'
 import { antigravityChildToolAgentId, antigravityChildUpdate } from './antigravity-child-sessions'
 import {
   ANTIGRAVITY_LOST_MODELS_MESSAGE,
-  antigravityExecutorErrorWords,
+  antigravityPredictionDeniedPromptWords,
   antigravityVerificationPromptWords,
+  isAntigravityMediaBudgetError,
   isAntigravityMissingPlanModelError,
   isAntigravityPlaceholderModel,
   isAntigravityProviderFailureNotice,
@@ -28,7 +29,10 @@ import {
   unwrapAntigravityWarningFrame
 } from './antigravity-executor-error'
 import { antigravityQuotaFailure, isAntigravityQuotaNotice } from './antigravity-quota-notice'
-import { antigravityNoticeFailureCause } from './antigravity-notice-failure-cause'
+import {
+  antigravityNoticeFailure,
+  antigravityNoticeFailureCause
+} from './antigravity-notice-failure-cause'
 import { aliasAntigravityToolInputKeys } from './antigravity-tool-input-keys'
 import {
   ANTIGRAVITY_MODEL_VARIANT_FAMILIES,
@@ -195,23 +199,6 @@ const FAILURE_NOTICE = {
   }
 }
 
-// Google's sentence for an API error; a quota notice is a usage limit, reset read as observed.
-function noticeFailure(notice: string, at: number) {
-  if (isAntigravityVerificationNotice(notice)) {
-    return {
-      failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED,
-      failureCause: 'notSignedIn' as const
-    }
-  }
-  const words = antigravityExecutorErrorWords(notice)
-  const quota = antigravityQuotaFailure(notice, at)
-  if (quota) {
-    return { ...(words ?? { failureDetail: notice.replace(/^\u26a0\s*/, '') }), ...quota }
-  }
-  const failureCause = antigravityNoticeFailureCause(notice)
-  return failureCause ? { ...(words ?? { failureDetail: notice }), failureCause } : words
-}
-
 // agy lists a user's own `goal` beside its built-in and marks neither, so any namesake withholds it.
 const AGY_GOAL_DESCRIPTION = 'Run until the specified goal is completely finished.'
 
@@ -227,6 +214,9 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
     antigravityQuestionForm(method, params) ??
     antigravityQuestionRequest(method, params) ??
     warnedApproval(method, params),
+  // agy cannot run a prompt when open returns no model catalog.
+  needsModelList: true,
+  emptyModelListMessage: ANTIGRAVITY_LOST_MODELS_MESSAGE,
   // Calls past WaitMsBeforeAsync, subagents and schedules finish after end_turn (#40447).
   reactiveWakeups: true,
   // agy emits usage_update once per model step; wakeups inside an open prompt start a new step.
@@ -259,9 +249,13 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
     notice.includes(REBUILD_FAILED) ||
     isAntigravityMissingPlanModelError(notice) ||
     isAntigravityUnknownPlaceholderModelError(notice) ||
-    isCorruptedThoughtSignature(notice),
+    isCorruptedThoughtSignature(notice) ||
+    isAntigravityMediaBudgetError(notice),
   // An unknown model key is the process's stale model list; the saved session reopens in a new agy.
-  replacesPoisonedSession: isCorruptedThoughtSignatureError,
+  // Media over agy's budget stays in the saved session, so reopening it first proves nothing.
+  replacesPoisonedSession: (error, resumed) =>
+    isAntigravityMediaBudgetError(error.message) ||
+    (resumed && isCorruptedThoughtSignatureError(error)),
   sessionLossNeedsResume: isCorruptedThoughtSignatureError,
   invalidOptionValue: (key, value) =>
     key === 'model' && isAntigravityPlaceholderModel(value)
@@ -275,10 +269,17 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   toolCallAgentId: antigravityChildToolAgentId,
   notification: (method, params, at) =>
     antigravityChildUpdate(method, params) ??
-    acpReplyNoticeFailure(method, params, FAILURE_NOTICE, {}, (n) => noticeFailure(n, at), {
-      provisional: true,
-      keyedNotice: FRAMED_FAILURE_NOTICE
-    }),
+    acpReplyNoticeFailure(
+      method,
+      params,
+      FAILURE_NOTICE,
+      {},
+      (n) => antigravityNoticeFailure(n, at),
+      {
+        provisional: true,
+        keyedNotice: FRAMED_FAILURE_NOTICE
+      }
+    ),
   promptFailure: (error, at) => {
     const dataWords = acpErrorDataWords(error.data)
     const combined = [dataWords, error.message].filter(Boolean).join('\n')
@@ -296,6 +297,16 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
       }
     }
     const failureCause = antigravityNoticeFailureCause(combined)
+    const predictionDeniedFrame = antigravityPredictionDeniedPromptWords(dataWords, error.message)
+    if (predictionDeniedFrame !== undefined) {
+      return {
+        stopReason: 'error',
+        providerFailure: true,
+        failureFrame: predictionDeniedFrame,
+        ...(failureCause && { failureCause }),
+        predictionPermissionDenied: true
+      }
+    }
     return failureCause ? { stopReason: 'error', providerFailure: true, failureCause } : undefined
   },
   providerRetry: (update) => {

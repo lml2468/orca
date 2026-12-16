@@ -1,10 +1,16 @@
 // Classifies Antigravity/Google executor notices into typed ACP failure causes while keeping verbatim row text.
-import { isAntigravityVerificationNotice } from '../../../shared/agent-accounts/antigravity/antigravity-account-verification'
+import {
+  ANTIGRAVITY_VERIFICATION_REQUIRED,
+  isAntigravityVerificationNotice
+} from '../../../shared/agent-accounts/antigravity/antigravity-account-verification'
 import type { AcpProviderFailureCause } from './acp-dialect'
 import {
+  antigravityExecutorErrorWords,
   isAntigravityMissingPlanModelError,
+  isAntigravityPredictionPermissionDeniedText,
   isAntigravityUnknownPlaceholderModelError
 } from './antigravity-executor-error'
+import { antigravityQuotaFailure } from './antigravity-quota-notice'
 
 const NETWORK_ISSUE_NOTICE =
   '\u26a0 There was a network issue connecting to the server, please try again.'
@@ -42,4 +48,28 @@ export function antigravityNoticeFailureCause(notice: string): AcpProviderFailur
     return 'providerSafetyStopped'
   }
   return undefined
+}
+
+// Google's sentence for an API error; a quota notice is a usage limit, reset read as observed.
+export function antigravityNoticeFailure(notice: string, at: number) {
+  if (isAntigravityVerificationNotice(notice)) {
+    return {
+      failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED,
+      failureCause: 'notSignedIn' as const
+    }
+  }
+  const words = antigravityExecutorErrorWords(notice)
+  const quota = antigravityQuotaFailure(notice, at)
+  if (quota) {
+    return { ...(words ?? { failureDetail: notice.replace(/^\u26a0\s*/, '') }), ...quota }
+  }
+  const failureCause = antigravityNoticeFailureCause(notice)
+  if (isAntigravityPredictionPermissionDeniedText(notice)) {
+    return {
+      ...(words ?? { failureDetail: notice.replace(/^\u26a0\s*/, ''), failureFrame: notice }),
+      ...(failureCause && { failureCause }),
+      predictionPermissionDenied: true as const
+    }
+  }
+  return failureCause ? { ...(words ?? { failureDetail: notice }), failureCause } : words
 }

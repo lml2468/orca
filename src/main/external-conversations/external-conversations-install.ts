@@ -105,7 +105,13 @@ export function installExternalConversations(
       store,
       cloud: () => runtime.getConnectorCloud?.() ?? null,
       ...(store.flushPendingOrThrowAsync
-        ? { flush: () => store.flushPendingOrThrowAsync!({ drainToStableGeneration: false }) }
+        ? {
+            flush: () =>
+              store.flushPendingOrThrowAsync!({
+                drainToStableGeneration: false,
+                trackedOnly: true
+              })
+          }
         : {}),
       answerPending: (link, turnId) =>
         // At startup the chat host may not be in yet: read the outbox only once it is. A read that
@@ -140,6 +146,7 @@ export function installExternalConversations(
       readHookRow: (paneKey) => runtime.agentTransitions.latestRow(paneKey),
       onAgentPaneChange: (listener) => runtime.agentTransitions.subscribe(listener),
       onLinked: () => runtime.onConversationLinked?.(),
+      chatHost: getStructuredAgentSessionHost,
       askerImages: connectorTurnImages({
         cloud: () => runtime.getConnectorCloud?.() ?? null
       }),
