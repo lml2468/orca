@@ -1,3 +1,4 @@
+import { codexGitLabTaskConfig, gitLabSessionTools } from '../../../gitlab-connector/session'
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
 import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import { pinProviderRelayFront } from '../../../provider-relay/provider-relay-front-pins'
@@ -215,14 +216,21 @@ export function codexStructuredLaunchPart(
     if (offered.front !== null && !tools.usesRelay) {
       pinProviderRelayFront(record.sessionId, null)
     }
-    const threadConfig = basis.readOnly
-      ? codexReadOnlyThreadConfig(basis.readOnly)
-      : tools.servers.length > 0
+    const mcpConfig =
+      tools.servers.length > 0
         ? await import('../../../bots/bot-tools-codex').then(
             async ({ codexBotToolsThreadConfig, readCodexStdioToolNames }) =>
               codexBotToolsThreadConfig(tools, await readCodexStdioToolNames(codexHome))
           )
         : null
+    const gitLabTool = gitLabSessionTools.get(record.sessionId)
+    const threadConfig = basis.readOnly
+      ? {
+          ...codexReadOnlyThreadConfig(basis.readOnly),
+          ...mcpConfig,
+          ...(gitLabTool ? codexGitLabTaskConfig(gitLabTool.name) : {})
+        }
+      : mcpConfig
     // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
     // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
     // Ephemeral read-only threads are never saved to disk, so a cold retry always replaces them.

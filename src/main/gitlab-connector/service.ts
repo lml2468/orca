@@ -4,16 +4,21 @@ import { dirname } from 'node:path'
 import { getSecretStore, type SecretStore } from '../../shared/secure-storage/secret-store'
 import type { GitLabBotRequest, GitLabBotView } from '../../shared/bots/gitlab-connector'
 import { writeFileAtomically } from '../filesystem/atomic-file-publication'
-import { errorText, GitLabApi, GitLabError, instanceUrl } from './api'
+import { errorText, GitLabError, instanceUrl } from './api'
 import { bindingFile } from './registry'
-import type { GitLabAnalyze } from './analysis'
-import { bindingSchema, type Binding } from './state'
-import { scan, processNext, type RunContext } from './poller'
+import { bindingSchema, existingWriterId, type Binding, type GitLabTask } from './state'
+import { scan } from './scan'
+import { gitLabReader } from './reader'
+import { applyGitLabTask, createGitLabTask } from './task-channel'
 
 export type GitLabHostDeps = {
   directory: string
   enabled: (botId: string) => boolean
-  analyze: (botId: string) => GitLabAnalyze
+  run: (
+    task: GitLabTask,
+    checkpoint: (update: GitLabTask) => void,
+    signal: AbortSignal
+  ) => Promise<void>
   secretStore?: SecretStore
   request?: typeof fetch
 }
@@ -77,7 +82,7 @@ export class GitLabHost {
     this.failures.delete(c.botId)
   }
   private api(base: string, token: string, signal: AbortSignal) {
-    return new GitLabApi(base, token, signal, this.deps.request)
+    return gitLabReader(base, token, signal, this.deps.request)
   }
   cancel(botId: string) {
     this.running.get(botId)?.abort()
@@ -131,10 +136,7 @@ export class GitLabHost {
         const scope = await api.verify(input.project)
         if (
           c &&
-          (c.baseUrl !== base ||
-            scope.projectId !== c.projectId ||
-            scope.userId !== c.userId ||
-            scope.project !== c.project)
+          (c.baseUrl !== base || scope.projectId !== c.projectId || scope.project !== c.project)
         ) {
           throw new GitLabError('Disconnect before switching project or bot identity.')
         }
@@ -162,16 +164,25 @@ export class GitLabHost {
           error: null,
           reviews: c?.reviews ?? {},
           triaged: c?.triaged ?? {},
+          issues: c?.issues ?? {},
+          writerId: c ? existingWriterId(c) : undefined,
           queue: c?.queue ?? []
         }
         if (c && JSON.stringify(c.settings) !== JSON.stringify(next.settings)) {
-          if (c.queue.some((j) => j.prepared?.posting)) {
-            throw new GitLabError('Verify the pending GitLab post before changing rules.')
+          if (c.queue.some((j) => j.prepared?.posting || j.prepared?.draftStarted)) {
+            throw new GitLabError(
+              'Verify the pending GitLab comment or review before changing rules.'
+            )
           }
           // A switch out of preview never publishes previously generated results.
           next.queue = []
           next.since = Date.now()
           next.cursor = null
+          if (!c.settings.publish && next.settings.publish) {
+            for (const issue of Object.values(next.issues)) {
+              issue.waiting = false
+            }
+          }
         }
         this.save(next)
         return view(next, false)
@@ -216,10 +227,8 @@ export class GitLabHost {
           throw new GitLabError('GitLab automation stopped.')
         }
       }
-      const ctx: RunContext = {
-        signal: control.signal,
+      const ctx = {
         api: this.api(c.baseUrl, c.token, control.signal),
-        analyze: this.deps.analyze(botId),
         current,
         save: () => {
           current()
@@ -229,9 +238,19 @@ export class GitLabHost {
       try {
         await scan(c, ctx, Date.now())
         for (let count = 0; count < 4 && c.backoff <= Date.now(); count++) {
-          if (!(await processNext(c, ctx))) {
+          const job = c.queue.find((entry) => entry.retryAt <= Date.now())
+          if (!job) {
             break
           }
+          await this.deps.run(
+            createGitLabTask(c, job),
+            (update) => {
+              current()
+              applyGitLabTask(c, job, update)
+              this.save(c)
+            },
+            control.signal
+          )
         }
       } catch (error) {
         current()

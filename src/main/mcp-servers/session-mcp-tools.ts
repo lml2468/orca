@@ -2,6 +2,7 @@
 // A server with saved headers or Orca's own sign-in becomes Orca's relay address plus a token, so no
 // saved value reaches the CLI's argv, env or config, and so does a command server Orca runs once for
 // every session. A bot's token also names the bot to the runtime.
+import { gitLabSessionTools } from '../gitlab-connector/session'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { BotToolServer } from '../../shared/bot-tools'
 import {
@@ -47,6 +48,13 @@ export class SessionMcpTools {
     null,
     true
   )
+  static forReadOnlySession(sessionId: string): SessionMcpTools {
+    const tool = gitLabSessionTools.get(sessionId)
+    return tool
+      ? new SessionMcpTools([tool], {}, {}, false, new Set(), null, null)
+      : SessionMcpTools.none
+  }
+
   // A private member makes the type nominal: a plain object with the same fields isn't one.
   declare private readonly nominal: true
 

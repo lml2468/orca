@@ -63,6 +63,11 @@ export async function runCliMain(
     process.stdout.write(`${version}\n`)
     return
   }
+  if (argv.length === 1 && argv[0] === 'gitlab-bot-stdio') {
+    const { serveBotGitLabTool } = await import('../main/gitlab-connector/local-tool.js')
+    await serveBotGitLabTool()
+    return
+  }
   if (argv[0] === 'agent-teams-tmux') {
     configureExecutable?.(['agent-teams-tmux'])
     await runAgentTeamsTmuxShim(argv.slice(1))

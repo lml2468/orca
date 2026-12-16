@@ -220,7 +220,7 @@ async function composedPart<L>(
       const cwd = await launchDirectory()
       const tools =
         readOnly || !sources.resolveToolServers
-          ? SessionMcpTools.none
+          ? SessionMcpTools.forReadOnlySession(record.sessionId)
           : await sources.resolveToolServers(record, cwd, relays && mayFront, spawnToken)
       // An agent given a daemon start's tool front may only run under that start.
       pin(tools.front)

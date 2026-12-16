@@ -1,11 +1,13 @@
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import type { GitLabJobKind } from '../../shared/bots/gitlab-connector'
+import { gitLabReviewApi } from './review-api'
 
 export class GitLabError extends Error {
   constructor(
     message: string,
-    readonly retryAfter?: number
+    readonly retryAfter?: number,
+    readonly status?: number
   ) {
     super(message)
   }
@@ -47,6 +49,7 @@ const project = lazyZodSchema(() =>
   z.object({
     id,
     path_with_namespace: z.string().min(1),
+    web_url: z.string().optional(),
     visibility: z.literal('private'),
     archived: z.literal(false)
   })
@@ -87,7 +90,17 @@ const fullMR = lazyZodSchema(() =>
     diff_refs: z.object({ base_sha: sha, start_sha: sha, head_sha: sha }).nullish()
   })
 )
-const note = lazyZodSchema(() => z.object({ id, author: z.object({ id }), body: z.string() }))
+const note = lazyZodSchema(() =>
+  z.object({
+    id,
+    author: z.object({ id }),
+    body: z.string(),
+    updated_at: z.string().optional(),
+    system: z.boolean().optional(),
+    internal: z.boolean().optional(),
+    confidential: z.boolean().optional()
+  })
+)
 const refs = lazyZodSchema(() =>
   z.object({
     id,
@@ -111,6 +124,7 @@ const version = lazyZodSchema(() =>
   })
 )
 
+export type GitLabNote = z.infer<typeof note>
 export type GitLabMR = z.infer<typeof mr>
 export type GitLabIssue = z.infer<typeof issue>
 export type GitLabDiff = z.infer<typeof version>
@@ -123,32 +137,20 @@ export type GitLabScope = {
   username: string
 }
 
+export type GitLabRequest = (path: string, method: string, body?: object) => Promise<Response>
+
 const PAGE = 100
 export class GitLabApi {
-  private readonly root: string
+  private readonly baseUrl: string
   constructor(
     baseUrl: string,
-    private readonly token: string,
-    private readonly signal: AbortSignal,
-    private readonly request: typeof fetch = fetch
+    private readonly request: GitLabRequest
   ) {
-    this.root = `${instanceUrl(baseUrl)}/api/v4`
-    if (!token || /\s/.test(token)) {
-      throw new GitLabError('Enter a project access token.')
-    }
+    this.baseUrl = instanceUrl(baseUrl)
   }
+
   private async call<T>(schema: z.ZodType<T>, path: string, method = 'GET', body?: object) {
-    const response = await this.request(this.root + path, {
-      method,
-      redirect: 'error',
-      signal: AbortSignal.any([this.signal, AbortSignal.timeout(20000)]),
-      headers: {
-        'PRIVATE-TOKEN': this.token,
-        Accept: 'application/json',
-        ...(body ? { 'Content-Type': 'application/json' } : {})
-      },
-      ...(body ? { body: JSON.stringify(body) } : {})
-    })
+    const response = await this.request(path, method, body)
     if (!response.ok) {
       const status = response.status
       const retry = Number(response.headers.get('retry-after'))
@@ -164,10 +166,11 @@ export class GitLabApi {
             : status === 404
               ? 'GitLab could not find the project or resource.'
               : `GitLab request failed (HTTP ${status}).`,
-        status === 429 ? Math.max(60, Number.isFinite(retry) ? retry : 60) * 1000 : undefined
+        status === 429 ? Math.max(60, Number.isFinite(retry) ? retry : 60) * 1000 : undefined,
+        status
       )
     }
-    const parsed = schema.safeParse(await response.json())
+    const parsed = schema.safeParse(response.status === 204 ? undefined : await response.json())
     if (!parsed.success) {
       throw new GitLabError(
         'Unexpected GitLab data. Check the instance version, project visibility and response fields.'
@@ -190,7 +193,7 @@ export class GitLabApi {
     }
     throw new GitLabError('Too many pages. The checkpoint has not advanced.')
   }
-  async verify(ref: string): Promise<GitLabScope> {
+  async verify(ref: string, verifyWebUrl = false): Promise<GitLabScope> {
     if (
       !/^(?:[\w.-]+\/)*[\w.-]+$/.test(ref) ||
       ref.split('/').some((p) => p === '.' || p === '..')
@@ -198,6 +201,9 @@ export class GitLabApi {
       throw new GitLabError('Enter a numeric project ID or namespace/project path.')
     }
     const { data: p } = await this.call(project, `/projects/${encodeURIComponent(ref)}`)
+    if (verifyWebUrl && p.web_url !== `${this.baseUrl}/${p.path_with_namespace}`) {
+      throw new GitLabError('The glab API endpoint does not match the connected GitLab instance.')
+    }
     const { data: u } = await this.call(user, '/user')
     if (
       u.bot === false ||
@@ -207,7 +213,7 @@ export class GitLabApi {
       throw new GitLabError('Use a project access token created in this private project.')
     }
     return {
-      baseUrl: this.root.slice(0, -7),
+      baseUrl: this.baseUrl,
       project: p.path_with_namespace,
       projectId: p.id,
       userId: u.id,
@@ -262,6 +268,13 @@ export class GitLabApi {
     return (
       await this.call(issue, `/projects/${p}/issues/${i}`, 'PUT', { add_labels: labels.join(',') })
     ).data
+  }
+  review(p: number, iid: number) {
+    return gitLabReviewApi(
+      `/projects/${p}/merge_requests/${iid}`,
+      this.call.bind(this),
+      this.list.bind(this)
+    )
   }
   notes(p: number, kind: GitLabJobKind, i: number) {
     const path = `/projects/${p}/${kind === 'issue' ? 'issues' : 'merge_requests'}/${i}/notes`

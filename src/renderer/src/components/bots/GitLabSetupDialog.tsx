@@ -129,9 +129,7 @@ export default function GitLabSetupDialog({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}token`}>
-                {t('bots.gitLabHost.token', 'Project access token')}
-              </Label>
+              <Label htmlFor={`${id}token`}>{t('bots.gitLabHost.token', 'Polling token')}</Label>
               <Input
                 name="token"
                 type="password"
@@ -147,7 +145,7 @@ export default function GitLabSetupDialog({
               <p className="text-xs text-muted-foreground">
                 {t(
                   'bots.gitLabHost.tokenHint',
-                  'Use read_api for previews or api to publish. The host encrypts the token at rest.'
+                  'Use a read_api project token for polling. Set up glab on the Bot’s execution host for analysis and publishing.'
                 )}
               </p>
             </div>
