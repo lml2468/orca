@@ -1,19 +1,24 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { readFile, rm } from 'node:fs/promises'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { getSecretStore, type SecretStore } from '../../shared/secure-storage/secret-store'
 import type { GitLabBotRequest, GitLabBotView } from '../../shared/bots/gitlab-connector'
-import { writeFileAtomically } from '../filesystem/atomic-file-publication'
-import { errorText, GitLabApi, GitLabError, instanceUrl } from './api'
-import { bindingFile } from './registry'
-import type { GitLabAnalyze } from './analysis'
-import { bindingSchema, type Binding } from './state'
-import { scan, processNext, type RunContext } from './poller'
+import { errorText, GitLabError, instanceUrl } from './api'
+import { bindingFile, writeGitLabBinding } from './registry'
+import { bindingSchema, existingWriterId, type Binding, type GitLabTask } from './state'
+import { scan } from './scan'
+import { gitLabReader } from './reader'
+import { applyGitLabTask, createGitLabTask } from './task-channel'
 
 export type GitLabHostDeps = {
   directory: string
   enabled: (botId: string) => boolean
-  analyze: (botId: string) => GitLabAnalyze
+  run: (
+    task: GitLabTask,
+    checkpoint: (update: GitLabTask) => void | Promise<void>,
+    signal: AbortSignal
+  ) => Promise<void>
   secretStore?: SecretStore
   request?: typeof fetch
 }
@@ -38,6 +43,7 @@ function view(c: Binding, running: boolean): GitLabBotView {
 export class GitLabHost {
   private readonly running = new Map<string, AbortController>()
   private readonly saving = new Map<string, AbortController>()
+  private readonly bindingChanges = new Map<string, Promise<void>>()
   private readonly failures = new Map<string, string>()
   private stopped = false
   constructor(private readonly deps: GitLabHostDeps) {}
@@ -51,13 +57,20 @@ export class GitLabHost {
     }
     return store
   }
-  private load(botId: string): Binding | null {
-    const path = this.file(botId)
-    if (!existsSync(path)) {
+  private async load(botId: string): Promise<Binding | null> {
+    const bytes = await readFile(this.file(botId)).catch((error: unknown) => {
+      if (isDefinitiveAbsence(error)) {
+        return null
+      }
+      throw new GitLabError(
+        'The host could not read its encrypted GitLab connection. Check the keychain.'
+      )
+    })
+    if (bytes === null) {
       return null
     }
     try {
-      const text = this.secrets().decryptString(readFileSync(path))
+      const text = this.secrets().decryptString(bytes)
       const data = bindingSchema.parse(JSON.parse(text))
       if (data.botId !== botId) {
         throw new Error('Invalid GitLab binding.')
@@ -69,20 +82,24 @@ export class GitLabHost {
       )
     }
   }
-  private save(c: Binding) {
+  private async save(c: Binding) {
     const blob = this.secrets().encryptString(JSON.stringify(c))
-    const path = this.file(c.botId)
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-    writeFileAtomically(path, blob, { mode: 0o600 })
+    await writeGitLabBinding(this.file(c.botId), blob)
     this.failures.delete(c.botId)
   }
   private api(base: string, token: string, signal: AbortSignal) {
-    return new GitLabApi(base, token, signal, this.deps.request)
+    return gitLabReader(base, token, signal, this.deps.request)
   }
   cancel(botId: string) {
     this.running.get(botId)?.abort()
     this.saving.get(botId)?.abort()
     this.failures.delete(botId)
+  }
+  async forget(botId: string) {
+    this.cancel(botId)
+    await runKeyedSerializedOperation(this.bindingChanges, botId, () =>
+      rm(this.file(botId), { force: true })
+    )
   }
   stop() {
     this.stopped = true
@@ -91,8 +108,17 @@ export class GitLabHost {
     }
   }
   async command(input: GitLabBotRequest): Promise<GitLabBotView | null> {
+    if (input.action === 'state' || input.action === 'sync') {
+      return this.applyCommand(input)
+    }
+    return runKeyedSerializedOperation(this.bindingChanges, input.botId, () =>
+      this.applyCommand(input)
+    )
+  }
+
+  private async applyCommand(input: GitLabBotRequest): Promise<GitLabBotView | null> {
     const { botId, action } = input
-    const c = this.load(botId)
+    const c = await this.load(botId)
     if (action === 'state') {
       if (!c) {
         return null
@@ -113,7 +139,7 @@ export class GitLabHost {
     }
     this.cancel(botId)
     if (action === 'disconnect') {
-      rmSync(this.file(botId), { force: true })
+      await rm(this.file(botId), { force: true })
       return null
     }
     if (action === 'save') {
@@ -131,10 +157,7 @@ export class GitLabHost {
         const scope = await api.verify(input.project)
         if (
           c &&
-          (c.baseUrl !== base ||
-            scope.projectId !== c.projectId ||
-            scope.userId !== c.userId ||
-            scope.project !== c.project)
+          (c.baseUrl !== base || scope.projectId !== c.projectId || scope.project !== c.project)
         ) {
           throw new GitLabError('Disconnect before switching project or bot identity.')
         }
@@ -162,18 +185,27 @@ export class GitLabHost {
           error: null,
           reviews: c?.reviews ?? {},
           triaged: c?.triaged ?? {},
+          issues: c?.issues ?? {},
+          writerId: c ? existingWriterId(c) : undefined,
           queue: c?.queue ?? []
         }
         if (c && JSON.stringify(c.settings) !== JSON.stringify(next.settings)) {
-          if (c.queue.some((j) => j.prepared?.posting)) {
-            throw new GitLabError('Verify the pending GitLab post before changing rules.')
+          if (c.queue.some((j) => j.prepared?.posting || j.prepared?.draftStarted)) {
+            throw new GitLabError(
+              'Verify the pending GitLab comment or review before changing rules.'
+            )
           }
           // A switch out of preview never publishes previously generated results.
           next.queue = []
           next.since = Date.now()
           next.cursor = null
+          if (!c.settings.publish && next.settings.publish) {
+            for (const issue of Object.values(next.issues)) {
+              issue.waiting = false
+            }
+          }
         }
-        this.save(next)
+        await this.save(next)
         return view(next, false)
       } finally {
         this.saving.delete(botId)
@@ -184,7 +216,7 @@ export class GitLabHost {
     }
     c.paused = action === 'pause'
     c.id = randomUUID()
-    this.save(c)
+    await this.save(c)
     return view(c, false)
   }
 
@@ -192,16 +224,15 @@ export class GitLabHost {
     if (
       this.stopped ||
       this.running.has(botId) ||
-      this.saving.has(botId) ||
-      !this.deps.enabled(botId) ||
-      !existsSync(this.file(botId))
+      this.bindingChanges.has(botId) ||
+      !this.deps.enabled(botId)
     ) {
       return
     }
     const control = new AbortController()
     this.running.set(botId, control)
     try {
-      const c = this.load(botId)
+      const c = await this.load(botId)
       if (!c || c.paused || c.backoff > Date.now()) {
         return
       }
@@ -216,22 +247,29 @@ export class GitLabHost {
           throw new GitLabError('GitLab automation stopped.')
         }
       }
-      const ctx: RunContext = {
-        signal: control.signal,
-        api: this.api(c.baseUrl, c.token, control.signal),
-        analyze: this.deps.analyze(botId),
-        current,
-        save: () => {
+      const persist = (apply?: () => void) =>
+        runKeyedSerializedOperation(this.bindingChanges, botId, async () => {
           current()
-          this.save(c)
-        }
+          apply?.()
+          await this.save(c)
+        })
+      const ctx = {
+        api: this.api(c.baseUrl, c.token, control.signal),
+        current,
+        save: persist
       }
       try {
         await scan(c, ctx, Date.now())
         for (let count = 0; count < 4 && c.backoff <= Date.now(); count++) {
-          if (!(await processNext(c, ctx))) {
+          const job = c.queue.find((entry) => entry.retryAt <= Date.now())
+          if (!job) {
             break
           }
+          await this.deps.run(
+            createGitLabTask(c, job),
+            (update) => persist(() => applyGitLabTask(c, job, update)),
+            control.signal
+          )
         }
       } catch (error) {
         current()
@@ -239,7 +277,7 @@ export class GitLabHost {
         if (error instanceof GitLabError && error.retryAfter) {
           c.backoff = Date.now() + error.retryAfter
         }
-        this.save(c)
+        await persist()
       }
     } catch (error) {
       if (!control.signal.aborted) {

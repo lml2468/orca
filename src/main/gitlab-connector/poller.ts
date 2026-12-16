@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { checkPost, publish, UncertainPost } from './publish'
-import type { Binding, Job } from './state'
+import { confirmReview, discardReviewDrafts, publishReview } from './publish-review'
+import type { GitLabTask, Job } from './state'
 import type { GitLabJobKind, GitLabJobLog } from '../../shared/bots/gitlab-connector'
 import {
+  commentVersion,
   humanDecisions,
+  issueComments,
   InvalidAnalysis,
   reviewMR,
   sourceVersion,
@@ -13,14 +16,14 @@ import {
 } from './analysis'
 import { errorText, GitLabError, type GitLabApi, type GitLabMR } from './api'
 
-function checkTarget(m: GitLabMR, c: Binding) {
+export function checkTarget(m: GitLabMR, c: GitLabTask) {
   const targets = c.settings.targets
   return (
     m.project_id === c.projectId &&
     m.source_project_id === c.projectId &&
     m.target_project_id === c.projectId &&
     m.state === 'opened' &&
-    m.author?.id !== c.userId &&
+    m.author?.id !== (c.writerId ?? c.userId) &&
     !m.draft &&
     (!targets.length ||
       targets.some((t) =>
@@ -29,13 +32,13 @@ function checkTarget(m: GitLabMR, c: Binding) {
   )
 }
 
-function enqueue(c: Binding, kind: GitLabJobKind, iid: number) {
+export function enqueue(c: GitLabTask, kind: GitLabJobKind, iid: number) {
   if (!c.queue.some((j) => j.kind === kind && j.iid === iid)) {
     c.queue.push({ kind, iid, attempts: 0, retryAt: 0 })
   }
 }
 function record(
-  c: Binding,
+  c: GitLabTask,
   j: Job,
   state: GitLabJobLog['state'],
   detail: string,
@@ -56,97 +59,19 @@ export type RunContext = {
   api: GitLabApi
   analyze: GitLabAnalyze
   signal: AbortSignal
-  save: () => void
+  save: () => void | Promise<void>
   current: () => void
-}
-
-export async function scan(c: Binding, ctx: RunContext, until: number) {
-  const { api } = ctx
-  await api.check(c)
-  const p = c.projectId
-  const from = Math.max(c.since, (c.cursor ?? c.since) - 120000)
-  const window = {
-    state: 'all',
-    scope: 'all',
-    order_by: 'updated_at',
-    sort: 'asc',
-    updated_after: new Date(from).toISOString(),
-    updated_before: new Date(until).toISOString()
-  }
-  const full = !c.cursor || until - c.lastFull >= 30 * 60 * 1000
-  const issues = c.settings.issues ? await api.issues(p, window) : []
-  const mrs = c.settings.reviews
-    ? await api.mrs(p, full ? { scope: 'all', state: 'opened' } : window)
-    : []
-  ctx.current()
-  for (const item of issues) {
-    if (
-      item.project_id !== p ||
-      item.confidential ||
-      item.author?.id === c.userId ||
-      (item.issue_type && item.issue_type !== 'issue') ||
-      item.state !== 'opened' ||
-      Date.parse(item.created_at) < c.since ||
-      c.triaged[item.iid]
-    ) {
-      continue
-    }
-    enqueue(c, 'issue', item.iid)
-  }
-  for (const m of mrs) {
-    if (m.project_id !== p) {
-      continue
-    }
-    const prev = c.reviews[m.iid]
-    const eligible = checkTarget(m, c)
-    const beforeActivation =
-      (!prev || !c.cursor) &&
-      Date.parse(m.created_at) < c.since &&
-      Date.parse(m.updated_at) < c.since
-    c.reviews[m.iid] = {
-      ...prev,
-      updated: m.updated_at,
-      head: m.sha,
-      target: m.target_branch,
-      draft: !eligible
-    }
-    if (m.state !== 'opened') {
-      delete c.reviews[m.iid].findings
-    }
-    if (!eligible || beforeActivation) {
-      continue
-    }
-    if (
-      !prev ||
-      prev.draft ||
-      prev.head !== m.sha ||
-      prev.target !== m.target_branch ||
-      (prev.done && prev.updated !== m.updated_at)
-    ) {
-      const pending = c.queue.find((j) => j.kind === 'mr' && j.iid === m.iid)
-      if (pending && (prev?.head !== m.sha || prev.target !== m.target_branch)) {
-        pending.retryAt = 0
-        pending.attempts = 0
-      }
-      enqueue(c, 'mr', m.iid)
-    }
-  }
-  if (full) {
-    c.lastFull = until
-  }
-  c.cursor = until
-  c.error = null
-  c.backoff = 0
-  ctx.save()
 }
 
 type Input = {
   version: string
   head?: string
   decisions?: string
+  labelsExpected?: (labels: string[]) => string
+  notes?: string
   generate: () => Promise<GitLabResult>
 }
-async function readInput(c: Binding, j: Job, ctx: RunContext): Promise<Input | null> {
+async function readInput(c: GitLabTask, j: Job, ctx: RunContext): Promise<Input | null> {
   const { api, signal, analyze } = ctx
   const p = c.projectId
   if (j.kind === 'issue') {
@@ -155,18 +80,25 @@ async function readInput(c: Binding, j: Job, ctx: RunContext): Promise<Input | n
       issue.project_id !== p ||
       issue.iid !== j.iid ||
       issue.confidential ||
-      issue.author?.id === c.userId ||
+      issue.author?.id === (c.writerId ?? c.userId) ||
       (issue.issue_type !== undefined && issue.issue_type !== 'issue') ||
       issue.state !== 'opened' ||
-      !c.settings.issues ||
-      c.triaged[j.iid]
+      !c.settings.issues
     ) {
       return null
     }
+    const comments = issueComments(
+      await api.notes(p, 'issue', j.iid).list(),
+      c.writerId ?? c.userId
+    )
+    const notes = commentVersion(comments)
     return {
-      version: sourceVersion(issue),
+      version: `${sourceVersion(issue)}:${notes}`,
       decisions: humanDecisions(issue),
-      generate: () => triageIssue(issue, c.settings.labels, analyze, signal)
+      labelsExpected: (labels) =>
+        humanDecisions({ ...issue, labels: [...new Set([...issue.labels, ...labels])] }),
+      notes,
+      generate: () => triageIssue(issue, c.settings.labels, analyze, signal, comments)
     }
   }
   const m = await api.mr(p, j.iid)
@@ -188,8 +120,21 @@ async function readInput(c: Binding, j: Job, ctx: RunContext): Promise<Input | n
   }
 }
 
+function finishIssue(c: GitLabTask, job: Job) {
+  const prepared = job.prepared
+  if (prepared) {
+    c.issues[job.iid] = {
+      ...c.issues[job.iid],
+      done: prepared.version,
+      notes: prepared.notes,
+      waiting: Boolean(prepared.result.waiting),
+      checkedAt: Date.now()
+    }
+  }
+}
+
 class DecisionChanged extends GitLabError {}
-export async function processNext(c: Binding, ctx: RunContext): Promise<boolean> {
+export async function processNext(c: GitLabTask, ctx: RunContext): Promise<boolean> {
   const index = c.queue.findIndex((j) => j.retryAt <= Date.now())
   if (index === -1) {
     return false
@@ -201,42 +146,76 @@ export async function processNext(c: Binding, ctx: RunContext): Promise<boolean>
   }
   try {
     ctx.current()
-    if (job.prepared?.posting && (await checkPost(c, job, ctx)).confirmed) {
+    const prepared = job.prepared
+    if (prepared?.reviewSubmitting && !(await confirmReview(c, job, ctx))) {
+      throw new UncertainPost('Check the pending GitLab review before retrying.')
+    }
+    if (
+      prepared &&
+      (prepared.reviewSubmitting || (prepared.posting && (await checkPost(c, job, ctx)).confirmed))
+    ) {
       if (job.kind === 'mr') {
-        c.reviews[job.iid].done = job.prepared.version
-        c.reviews[job.iid].findings = job.prepared.result.findings
+        c.reviews[job.iid].done = prepared.version
+        c.reviews[job.iid].findings = prepared.result.findings
       } else {
-        c.triaged[job.iid] = true
+        finishIssue(c, job)
       }
-      record(c, job, 'published', job.prepared.result.body)
+      record(c, job, 'published', prepared.result.body)
       c.queue.splice(index, 1)
       if (job.kind === 'mr') {
         enqueue(c, 'mr', job.iid)
       }
-      ctx.save()
+      await ctx.save()
       return true
     }
     const input = await readInput(c, job, ctx)
     ctx.current()
-    const track = job.kind === 'mr' ? c.reviews[job.iid] : undefined
+    const track = job.kind === 'mr' ? c.reviews[job.iid] : c.issues[job.iid]
+    if (job.kind === 'issue' && !input && track) {
+      c.issues[job.iid].waiting = false
+    }
     if (!input || track?.done === input.version) {
+      await discardReviewDrafts(c, job, ctx)
       c.queue.splice(index, 1)
       if (!input) {
         record(c, job, 'skipped', 'Closed, draft or outside the current rules.')
       }
     } else {
-      if (job.prepared && job.prepared.version !== input.version) {
+      if (job.prepared?.posting && job.prepared.version !== input.version) {
+        throw new UncertainPost(
+          'Check the pending GitLab comment before retrying with new evidence.'
+        )
+      }
+      if (
+        job.prepared &&
+        (job.prepared.version !== input.version ||
+          (job.kind === 'mr' && !job.prepared.result.reviewNotes && !job.prepared.posting))
+      ) {
+        await discardReviewDrafts(c, job, ctx)
         delete job.prepared
       }
       if (!job.prepared) {
         const result = await input.generate()
         ctx.current()
-        job.prepared = { version: input.version, decisions: input.decisions, result }
-        ctx.save()
+        job.prepared = {
+          version: input.version,
+          head: input.head,
+          notes: input.notes,
+          decisions: input.decisions,
+          result
+        }
+        await ctx.save()
       }
       const currentVersion = async () => {
         const latest = await readInput(c, job, ctx)
-        if (latest && latest.decisions !== job.prepared?.decisions) {
+        const prepared = job.prepared
+        if (latest && prepared?.labelsExpected && latest.decisions === prepared.labelsExpected) {
+          prepared.decisions = latest.decisions
+          prepared.labelsApplied = true
+          delete prepared.labelsExpected
+          await ctx.save()
+        }
+        if (latest && latest.decisions !== prepared?.decisions) {
           throw new DecisionChanged(
             'Issue labels or assignees changed. Kept the current assignment and labels.'
           )
@@ -244,7 +223,9 @@ export async function processNext(c: Binding, ctx: RunContext): Promise<boolean>
         return latest?.version === input.version
       }
       const fresh = c.settings.publish
-        ? await publish(c, job, ctx, currentVersion)
+        ? job.kind === 'mr' && !job.prepared.posting
+          ? await publishReview(c, job, ctx, currentVersion)
+          : await publish(c, job, ctx, currentVersion, input.labelsExpected)
         : await currentVersion()
       ctx.current()
       if (!fresh) {
@@ -252,11 +233,11 @@ export async function processNext(c: Binding, ctx: RunContext): Promise<boolean>
         delete job.prepared
         postpone(0)
       } else {
-        if (track) {
-          track.done = input.version
-          track.findings = job.prepared.result.findings
+        if (job.kind === 'issue') {
+          finishIssue(c, job)
         } else {
-          c.triaged[job.iid] = true
+          c.reviews[job.iid].done = input.version
+          c.reviews[job.iid].findings = job.prepared.result.findings
         }
         const { body, labels } = job.prepared.result
         record(
@@ -273,9 +254,11 @@ export async function processNext(c: Binding, ctx: RunContext): Promise<boolean>
     ctx.current()
     if (error instanceof DecisionChanged) {
       c.queue.splice(index, 1)
-      c.triaged[job.iid] = true
+      if (job.kind === 'issue' && job.prepared) {
+        finishIssue(c, job)
+      }
       record(c, job, 'skipped', error.message)
-      ctx.save()
+      await ctx.save()
       return true
     }
     const uncertain = error instanceof UncertainPost
@@ -296,6 +279,6 @@ export async function processNext(c: Binding, ctx: RunContext): Promise<boolean>
     }
     record(c, job, uncertain ? 'uncertain' : 'failed', job.failure)
   }
-  ctx.save()
+  await ctx.save()
   return true
 }

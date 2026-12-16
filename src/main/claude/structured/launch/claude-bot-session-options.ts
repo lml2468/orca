@@ -43,7 +43,7 @@ export async function claudeBotSessionOptions(
     ...(instructions
       ? { systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions } }
       : {}),
-    ...(basis.readOnly ? claudeReadOnlyOptions(basis.readOnly) : {}),
+    ...(basis.readOnly ? claudeReadOnlyOptions(basis.readOnly, tools.servers[0]?.name) : {}),
     ...(tools.servers.length > 0 && !toolsOff
       ? { mcpServers: claudeLaunchServers(tools), mcpServersDelivery }
       : {})

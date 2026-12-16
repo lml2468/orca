@@ -51,30 +51,30 @@ export default function GitLabSetupDialog({
     const get = (name: string) => String(data.get(name) ?? '').trim()
     setBusy(true)
     setError('')
-    try {
-      await gitLabCommand(bot, {
-        botId: bot.id,
-        action: 'save',
-        baseUrl: get('url'),
-        token: get('token'),
-        project: get('project'),
-        expectedId: view?.id ?? null,
-        settings: {
-          issues,
-          reviews,
-          publish,
-          labels: issues ? words(get('labels')) : [],
-          targets: reviews ? words(get('targets')) : []
-        }
+    await gitLabCommand(bot, {
+      botId: bot.id,
+      action: 'save',
+      baseUrl: get('url'),
+      token: get('token'),
+      project: get('project'),
+      expectedId: view?.id ?? null,
+      settings: {
+        issues,
+        reviews,
+        publish,
+        labels: issues ? words(get('labels')) : [],
+        targets: reviews ? words(get('targets')) : []
+      }
+    })
+      .then(close)
+      .catch((error: unknown) => {
+        setError(
+          error instanceof Error
+            ? error.message
+            : t('bots.gitLabHost.failed', 'Unable to connect to GitLab.')
+        )
       })
-      close()
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : t('bots.gitLabHost.failed', 'Unable to connect to GitLab.')
-      )
-    } finally {
-      setBusy(false)
-    }
+      .finally(() => setBusy(false))
   }
   return (
     <Dialog
@@ -129,9 +129,7 @@ export default function GitLabSetupDialog({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}token`}>
-                {t('bots.gitLabHost.token', 'Project access token')}
-              </Label>
+              <Label htmlFor={`${id}token`}>{t('bots.gitLabHost.token', 'Polling token')}</Label>
               <Input
                 name="token"
                 type="password"
@@ -147,7 +145,7 @@ export default function GitLabSetupDialog({
               <p className="text-xs text-muted-foreground">
                 {t(
                   'bots.gitLabHost.tokenHint',
-                  'Use read_api for previews or api to publish. The host encrypts the token at rest.'
+                  'Use a read_api project token for polling. Set up glab on the Bot’s execution host for analysis and publishing.'
                 )}
               </p>
             </div>

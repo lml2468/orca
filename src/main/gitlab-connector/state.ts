@@ -1,5 +1,6 @@
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
+import { inlineReviewNote, reviewOutcome } from './review-api'
 import { GitLabBotSettings } from '../../shared/bots/gitlab-connector'
 
 export const bindingSchema = lazyZodSchema(() => {
@@ -20,11 +21,24 @@ export const bindingSchema = lazyZodSchema(() => {
     retryAt: timestamp,
     prepared: z
       .object({
-        result: z.object({ body: text, labels: z.array(text), findings }),
+        result: z.object({
+          body: text,
+          labels: z.array(text),
+          findings,
+          reviewNotes: z.array(inlineReviewNote).max(12).optional(),
+          reviewOutcome: reviewOutcome.optional(),
+          waiting: z.boolean().optional()
+        }),
         version: text,
+        head: text.optional(),
         posting: z.literal(true).optional(),
+        reviewSubmitting: z.literal(true).optional(),
+        draftPending: text.optional(),
+        draftStarted: z.literal(true).optional(),
         labelsApplied: z.literal(true).optional(),
-        decisions: text.optional()
+        decisions: text.optional(),
+        labelsExpected: text.optional(),
+        notes: text.optional()
       })
       .optional()
   })
@@ -54,6 +68,7 @@ export const bindingSchema = lazyZodSchema(() => {
     baseUrl: text,
     username: text,
     userId: id,
+    writerId: id.optional(),
     projectId: id,
     project: text,
     settings: GitLabBotSettings,
@@ -66,9 +81,35 @@ export const bindingSchema = lazyZodSchema(() => {
     backoff: timestamp,
     queue: z.array(job),
     reviews: z.record(key, review),
-    triaged: z.record(key, z.literal(true))
+    triaged: z.record(key, z.literal(true)),
+    issues: z
+      .record(
+        key,
+        z.object({
+          done: text.optional(),
+          notes: text.optional(),
+          waiting: z.boolean().optional(),
+          checkedAt: timestamp.optional(),
+          noteId: id.optional(),
+          lastBody: text.optional()
+        })
+      )
+      .default({})
   })
 })
 
 export type Binding = z.infer<typeof bindingSchema>
+export const gitLabTaskSchema = lazyZodSchema(() => bindingSchema.omit({ token: true }))
+export type GitLabTask = z.infer<typeof gitLabTaskSchema>
 export type Job = Binding['queue'][number]
+
+export function existingWriterId(binding: Binding) {
+  if (binding.writerId !== undefined) {
+    return binding.writerId
+  }
+  const wrote =
+    binding.history.some((entry) => entry.state === 'published' || entry.state === 'uncertain') ||
+    binding.queue.some((job) => job.prepared?.posting || job.prepared?.labelsApplied) ||
+    Object.values(binding.reviews).some((review) => review.noteId)
+  return wrote ? binding.userId : undefined
+}
