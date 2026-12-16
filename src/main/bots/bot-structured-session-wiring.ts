@@ -179,7 +179,7 @@ export function botStructuredSessionWiring(
       )
   })
   const botOfRecord = (record: AgentSessionRecord): Bot | null =>
-    isGitLabSession(record.sessionId) ? null : lookup.byHome(record.location.workspaceId)
+    lookup.byHome(record.location.workspaceId)
   /** The bot's linked-skills folder brought up to date; rejects when it can't be. */
   const syncLinkedSkills = async (bot: Bot) => {
     const store = deps.store()
@@ -321,7 +321,7 @@ export function botStructuredSessionWiring(
     readOnlySession: (sessionId) =>
       deps.lookAround.botOfLook(sessionId) !== null
         ? 'look-around'
-        : isGitLabSession(sessionId) || deps.lookAround.botOfTidyUp(sessionId) !== null
+        : deps.lookAround.botOfTidyUp(sessionId) !== null
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>

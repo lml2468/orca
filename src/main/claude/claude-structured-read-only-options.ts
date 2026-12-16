@@ -18,21 +18,10 @@ export function claudeReadOnlyAskRefusal(mode: ReadOnlySessionMode): string {
 }
 
 /** An SDK hook beats the user's allow rules and full access, and covers MCP tools. */
-function preToolUse(mode: ReadOnlySessionMode, taskServer?: string): HookCallback {
+function preToolUse(mode: ReadOnlySessionMode): HookCallback {
   return async (input) => {
     if (input.hook_event_name !== 'PreToolUse') {
       return {}
-    }
-    if (
-      taskServer &&
-      [`mcp__${taskServer}__read`, `mcp__${taskServer}__submit`].includes(input.tool_name)
-    ) {
-      return {
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'allow'
-        }
-      }
     }
     const answer =
       mode === 'look-around'
@@ -58,11 +47,10 @@ export type ClaudeReadOnlyOptions = Pick<
 /** Read-only runs never save a transcript on disk; a reply-only run also gets no built-in tools,
  *  no MCP servers from any config, and none of the hooks the user's settings or plugins configure. */
 export function claudeReadOnlyOptions(
-  mode: ReadOnlySessionMode = 'look-around',
-  taskServer?: string
+  mode: ReadOnlySessionMode = 'look-around'
 ): ClaudeReadOnlyOptions {
   const guarded = {
-    hooks: { PreToolUse: [{ hooks: [preToolUse(mode, taskServer)] }] },
+    hooks: { PreToolUse: [{ hooks: [preToolUse(mode)] }] },
     disallowedTools: [...LOOK_AROUND_DISALLOWED_TOOLS],
     persistSession: false
   }

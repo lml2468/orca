@@ -141,7 +141,7 @@ export function useBotConnectorInventory(
         kind: 'gitlab-connector',
         key: 'gitlab-connector',
         gitlab,
-        needsOwner: !!gitlab.error || gitlab.history[0]?.state === 'uncertain',
+        needsOwner: !!gitlab.error,
         title: { service: 'GitLab', name: bot.name }
       })
     }

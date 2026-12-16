@@ -7,11 +7,6 @@ export const GitLabBotSettings = lazyZodSchema(() =>
     .object({
       issues: z.boolean(),
       reviews: z.boolean(),
-      publish: z.boolean().default(false),
-      labels: z
-        .array(text().regex(/^[^,\r\n]+$/))
-        .max(40)
-        .default([]),
       targets: z.array(text()).max(32).default([])
     })
     .refine((v) => v.issues || v.reviews)
@@ -44,7 +39,7 @@ export type GitLabJobLog = {
   iid: number
   at: number
   version?: string
-  state: 'preview' | 'published' | 'skipped' | 'failed' | 'uncertain'
+  state: 'delivered' | 'deliveryFailed' | 'legacy'
   detail: string
 }
 export type GitLabBotView = {

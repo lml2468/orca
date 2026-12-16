@@ -4,21 +4,16 @@ import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-seri
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { getSecretStore, type SecretStore } from '../../shared/secure-storage/secret-store'
 import type { GitLabBotRequest, GitLabBotView } from '../../shared/bots/gitlab-connector'
-import { errorText, GitLabError, instanceUrl } from './api'
+import { errorText, GitLabError, gitLabReader, instanceUrl } from './api'
 import { bindingFile, writeGitLabBinding } from './registry'
-import { bindingSchema, existingWriterId, type Binding, type GitLabTask } from './state'
-import { scan } from './scan'
-import { gitLabReader } from './reader'
-import { applyGitLabTask, createGitLabTask } from './task-channel'
+import { bindingSchema, type Binding } from './state'
+import { matchesTarget, scan } from './scan'
+import { processNext, type DeliverGitLabEvent } from './delivery'
 
 export type GitLabHostDeps = {
   directory: string
   enabled: (botId: string) => boolean
-  run: (
-    task: GitLabTask,
-    checkpoint: (update: GitLabTask) => void | Promise<void>,
-    signal: AbortSignal
-  ) => Promise<void>
+  deliver: DeliverGitLabEvent
   secretStore?: SecretStore
   request?: typeof fetch
 }
@@ -161,12 +156,6 @@ export class GitLabHost {
         ) {
           throw new GitLabError('Disconnect before switching project or bot identity.')
         }
-        if (input.settings.labels.length) {
-          const allowed = await api.labels(scope.projectId)
-          if (input.settings.labels.some((l) => l.includes('::') || !allowed.includes(l))) {
-            throw new GitLabError('Choose existing, non-scoped project labels.')
-          }
-        }
         if (this.stopped || control.signal.aborted) {
           throw new GitLabError('Host stopped.')
         }
@@ -183,27 +172,13 @@ export class GitLabHost {
           history: c?.history ?? [],
           backoff: 0,
           error: null,
-          reviews: c?.reviews ?? {},
-          triaged: c?.triaged ?? {},
-          issues: c?.issues ?? {},
-          writerId: c ? existingWriterId(c) : undefined,
-          queue: c?.queue ?? []
-        }
-        if (c && JSON.stringify(c.settings) !== JSON.stringify(next.settings)) {
-          if (c.queue.some((j) => j.prepared?.posting || j.prepared?.draftStarted)) {
-            throw new GitLabError(
-              'Verify the pending GitLab comment or review before changing rules.'
-            )
-          }
-          // A switch out of preview never publishes previously generated results.
-          next.queue = []
-          next.since = Date.now()
-          next.cursor = null
-          if (!c.settings.publish && next.settings.publish) {
-            for (const issue of Object.values(next.issues)) {
-              issue.waiting = false
-            }
-          }
+          observedMRs: c?.observedMRs ?? {},
+          deliveredIssues: c?.deliveredIssues ?? {},
+          queue: (c?.queue ?? []).filter((job) =>
+            job.kind === 'issue'
+              ? input.settings.issues
+              : input.settings.reviews && matchesTarget(job.target, input.settings.targets)
+          )
         }
         await this.save(next)
         return view(next, false)
@@ -244,13 +219,12 @@ export class GitLabHost {
       }
       const current = () => {
         if (this.stopped || control.signal.aborted || !this.deps.enabled(botId)) {
-          throw new GitLabError('GitLab automation stopped.')
+          throw new GitLabError('GitLab event delivery stopped.')
         }
       }
-      const persist = (apply?: () => void) =>
+      const persist = () =>
         runKeyedSerializedOperation(this.bindingChanges, botId, async () => {
           current()
-          apply?.()
           await this.save(c)
         })
       const ctx = {
@@ -260,16 +234,17 @@ export class GitLabHost {
       }
       try {
         await scan(c, ctx, Date.now())
-        for (let count = 0; count < 4 && c.backoff <= Date.now(); count++) {
+        for (let count = 0; count < 4; count++) {
           const job = c.queue.find((entry) => entry.retryAt <= Date.now())
           if (!job) {
             break
           }
-          await this.deps.run(
-            createGitLabTask(c, job),
-            (update) => persist(() => applyGitLabTask(c, job, update)),
-            control.signal
-          )
+          await processNext(c, job, {
+            current,
+            save: persist,
+            deliver: this.deps.deliver,
+            signal: control.signal
+          })
         }
       } catch (error) {
         current()

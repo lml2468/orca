@@ -89,10 +89,7 @@ export function directAppLine(app: BotDirectApp): string {
   }
   switch (app.connector) {
     case 'gitlab-connector':
-      return translate(
-        'bots.gitLabHost.description',
-        'Automatically triage issues and review merge requests'
-      )
+      return translate('bots.gitLabHost.description', 'Receive issue and merge request events')
     case 'github':
       return translate('bots.apps.line.github', 'Mentions and events on issues and PRs')
     case 'slack':

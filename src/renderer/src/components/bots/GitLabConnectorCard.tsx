@@ -28,7 +28,7 @@ export function GitLabConnectorCard({
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const remove = t('bots.gitLabHost.disconnect', 'Disconnect')
-  const edit = t('bots.gitLabHost.edit', 'GitLab automations')
+  const edit = t('bots.gitLabHost.edit', 'GitLab event delivery')
   const act = async (action: 'pause' | 'resume' | 'sync' | 'disconnect') => {
     if (
       action === 'disconnect' &&
@@ -36,7 +36,7 @@ export function GitLabConnectorCard({
         title: t('bots.gitLabHost.confirm', 'Disconnect {{project}}?', { project: view.project }),
         description: t(
           'bots.gitLabHost.forget',
-          'Remove this connection, its encrypted token and local run history. Existing GitLab comments and labels are kept.'
+          'Remove this connection, its encrypted token and local delivery history.'
         ),
         confirmLabel: remove,
         confirmVariant: 'destructive'
@@ -56,11 +56,9 @@ export function GitLabConnectorCard({
       .finally(() => setBusy(false))
   }
   const states = {
-    published: t('bots.gitLabHost.published', 'Published'),
-    preview: t('bots.gitLabHost.preview', 'Preview'),
-    skipped: t('bots.gitLabHost.skipped', 'Skipped'),
-    failed: t('bots.gitLabHost.retry', 'Retry pending'),
-    uncertain: t('bots.gitLabHost.uncertain', 'Check delivery')
+    delivered: t('bots.gitLabHost.delivered', 'Delivered'),
+    deliveryFailed: t('bots.gitLabHost.retry', 'Delivery failed'),
+    legacy: t('bots.gitLabHost.legacy', 'Previous run')
   }
   const status = view.paused
     ? t('bots.gitLabHost.paused', 'Paused')
@@ -68,9 +66,7 @@ export function GitLabConnectorCard({
       ? t('bots.gitLabHost.attention', 'Check connection')
       : view.running
         ? t('bots.gitLabHost.running', 'Checking project…')
-        : view.settings.publish
-          ? t('bots.gitLabHost.active', 'Publishing')
-          : states.preview
+        : t('bots.gitLabHost.active', 'Connected')
   return (
     <>
       <BotConnectorRowFrame
@@ -97,9 +93,9 @@ export function GitLabConnectorCard({
             </p>
             <p>
               {[
-                view.settings.issues && t('bots.gitLabHost.issues', 'Triage new issues'),
+                view.settings.issues && t('bots.gitLabHost.issues', 'Deliver new issues'),
                 view.settings.reviews &&
-                  t('bots.gitLabHost.reviews', 'Review ready merge requests and new commits')
+                  t('bots.gitLabHost.reviews', 'Deliver ready merge requests and new commits')
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -135,13 +131,13 @@ export function GitLabConnectorCard({
                   : t('bots.gitLabHost.pause', 'Pause')}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                {t('bots.gitLabHost.manage', 'Edit rules')}
+                {t('bots.gitLabHost.manage', 'Edit delivery settings')}
               </Button>
             </div>
           </div>
         </BotConnectorSection>
         {view.history.length > 0 && (
-          <BotConnectorSection title={t('bots.gitLabHost.history', 'Recent runs')}>
+          <BotConnectorSection title={t('bots.gitLabHost.history', 'Recent deliveries')}>
             {view.history.map((row) => (
               <details className="py-1 text-xs" key={row.id}>
                 <summary className="cursor-pointer">

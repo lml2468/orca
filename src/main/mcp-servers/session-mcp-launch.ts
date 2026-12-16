@@ -21,6 +21,7 @@ import {
 import { mcpHostListFolder } from './mcp-host-list-folder'
 import { botHostMcpAccess } from './bot-host-mcp-access'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
+import { isGitLabSession } from '../gitlab-connector/session'
 
 // An Orca sign-in to a host-list server is a list change its chats compare: only one whose server
 // it is restarts (its digest names the grant, never a token refresh or a lost-login probe).
@@ -108,6 +109,9 @@ export async function sessionMcpLaunchTools(
     workspaceKey?: string | null
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
+  if (record.sessionId && isGitLabSession(record.sessionId)) {
+    return { tools: SessionMcpTools.none, launched: null }
+  }
   const relay = deps.relay ?? botToolRelay
   // Only an agent the terminal daemon runs may outlive the app, so only its tools reach a front.
   const keep =

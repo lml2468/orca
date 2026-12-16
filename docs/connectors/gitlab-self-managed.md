@@ -1,28 +1,19 @@
 # GitLab Self-Managed connector
 
-One Orca Bot can monitor one private project. The Host polls GitLab over HTTPS, queues eligible tasks, and starts the Bot session. The Bot uses `glab` and its GitLab credentials in its own execution environment to read current evidence, add labels, publish notes, and verify the results. Codex and Claude Bots use a dedicated local tool for this work.
+One Orca Bot can receive events from one private GitLab project. The Host polls the project over HTTPS and delivers each event as the opening message of a background Bot session.
 
 ## Connect a project
 
-1. Open **Bot → Connectors → Add → GitLab Self-Managed** and choose the automation entry.
-2. Enter the instance URL, including any port and installation path, such as `https://gitlab.example.com:8443/gitlab`, and the numeric project ID or full project path.
-3. Give the Host a [project access token](https://docs.gitlab.com/user/project/settings/project_access_tokens/) with `read_api` for polling. Install and authenticate [glab](https://docs.gitlab.com/cli/auth/login/) for the same project in the Bot's actual execution environment. That login needs `read_api` for previews or `api` with an appropriate project role for GitLab writes. Configure trust for the instance's TLS certificate on both sides. The Bot's authenticated GitLab identity is recorded when it first processes a task.
-4. Enable Issue triage, MR review, or both. Choose existing comma-separated labels. An empty list allows comments only. Target branches accept exact names or a trailing wildcard such as `release/*`.
-5. Start in preview, create a test Issue or ready MR, and use **Sync now**. Check **Recent runs** before turning on **Automatic publishing**. A paired Bot uses the `glab` installed and authenticated on its own server.
+1. Open **Bot → Connectors → Add → GitLab Self-Managed**.
+2. Enter the instance URL and the numeric project ID or full project path. Include any port and installation path in the URL, for example `https://gitlab.example.com:8443/gitlab`.
+3. Give the Host a [project access token](https://docs.gitlab.com/user/project/settings/project_access_tokens/) with `read_api`. If the Bot's workflow uses [glab](https://docs.gitlab.com/cli/auth/login/), configure it in the Bot's execution environment under the appropriate GitLab identity. Configure TLS trust wherever GitLab is accessed.
+4. Select new Issues, ready merge requests, or both. MR target branches accept exact names and trailing wildcards such as `release/*`.
+5. Create a test Issue or ready MR and choose **Sync now**. **Recent deliveries** shows when the Bot session accepted the event.
 
-## What runs
+## Polling and delivery
 
-- The Host polls every minute while active. It advances its cursor after reading the required pages, overlaps the incremental windows by two minutes and refreshes open MRs every 30 minutes.
-- The Bot triages new, open, public-to-the-project Issues. It can add existing, allowed, non-scoped labels and maintain one comment with its assessment. The Host also checks for replies to outstanding requests for details. The Bot reads those replies and updates its own comment when the evidence changes. GitLab may create a label if someone deletes it between validation and application.
-- MR drafts wait until ready. Reviews cover eligible same-project MRs and pin the analysis to a diff version. Each native GitLab review includes a summary and starts a line discussion for each verified finding. The result indicates partial coverage if patches were skipped or truncated. Use a dedicated Bot identity so its pending draft comments belong to this workflow.
-- Preview uses the configured Bot model. Issue descriptions, relevant comments and MR patches can appear in the Bot's session journal. Enabling publishing applies to the new observation window.
+The Host polls every minute while active. It persists its checkpoint and queue, overlaps incremental windows by two minutes, and refreshes open MRs every 30 minutes. Eligible input includes new open non-confidential Issues and ready same-project MRs. An MR becoming ready, changing its head commit, or changing its target branch can generate an event. Updating comments or labels alone does not generate a new event.
 
-## Review outcome contract
+Delivery completes when the event is saved as the opening message in the Bot session. A failed delivery stays queued for another attempt with the same event ID. Pausing or disconnecting stops new deliveries. A Bot session that has already accepted an event runs independently.
 
-The Bot selects the outcome. Pass it separately from the analysis as the `submit` tool’s `outcome` field. Accepted values are `comment`, `approve`, and `request_changes`. Omission retains the existing Comment behavior.
-
-The Bot's local `submit` tool validates the value, invokes the corresponding native GitLab review operation through local `glab`, and reads back the outcome. Approve supplies the reviewed head SHA to GitLab. Request changes requires the Bot to be an assigned reviewer. GitLab project permissions and merge rules govern the effects of each outcome.
-
-## Recovery
-
-The Host encrypts the polling credential, queue, checkpoints and run history in its profile. Pause stops new work and invalidates checkpoints for the running task. Restarting resumes queued work. Before retrying a lost write response, the Bot reads GitLab and checks the author, comment ID and marker. If GitLab's state cannot be confirmed or a managed note was edited, check the original discussion before retrying.
+The Bot's instructions, skills, normal permissions and own `glab` credentials govern analysis, labels, comments and native MR reviews. The event supplies project and item identifiers and, for an MR, the observed head and target branch. The Connector does not receive execution results, verify GitLab writes, or retry Bot work.

@@ -52,10 +52,7 @@ export function connectorDescription(id: BotConnectorId): string {
         'Hand the bot issues by @mentioning or assigning it, and start automations on Linear events.'
       )
     case 'gitlab-connector':
-      return translate(
-        'bots.gitLabHost.description',
-        'Automatically triage issues and review merge requests'
-      )
+      return translate('bots.gitLabHost.description', 'Receive issue and merge request events')
     case 'github':
       return translate(
         'bots.connectors.github',
