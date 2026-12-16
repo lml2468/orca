@@ -8,7 +8,7 @@ export const GITLAB_TASK_TOKEN = 'ORCA_GITLAB_TASK_TOKEN'
 
 export async function withGitLabTask(
   task: GitLabTask,
-  checkpoint: (state: GitLabTask) => void,
+  checkpoint: (state: GitLabTask) => void | Promise<void>,
   signal: AbortSignal,
   launch: (env: Record<string, string>) => Promise<void>
 ): Promise<void> {
@@ -16,6 +16,7 @@ export async function withGitLabTask(
   const token = randomBytes(32).toString('hex')
   let claimed = false
   let completed = false
+  let checkpointing = false
   const server = createServer({ requestTimeout: 10000 }, (req, res) => {
     const respond = (status: number, body = '') => {
       res
@@ -51,7 +52,7 @@ export async function withGitLabTask(
         }
         chunks.push(part)
       }
-      if (signal.aborted || completed) {
+      if (signal.aborted || completed || checkpointing) {
         respond(409)
         return
       }
@@ -60,9 +61,15 @@ export async function withGitLabTask(
         respond(409)
         return
       }
-      checkpoint(update)
-      completed = req.url === '/complete'
-      respond(204)
+      checkpointing = true
+      try {
+        await checkpoint(update)
+        signal.throwIfAborted()
+        completed = req.url === '/complete'
+        respond(204)
+      } finally {
+        checkpointing = false
+      }
     })().catch(() => respond(409))
   })
   await new Promise<void>((resolve, reject) => {

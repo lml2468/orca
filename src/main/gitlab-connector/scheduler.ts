@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { gitLabHosts } from './registry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AutomationService } from '../automations/automation-service'
@@ -8,12 +9,16 @@ export function bindGitLabAutomations(service: AutomationService, runtime: OrcaR
   let stopped = false
   service.onTick = () => {
     previous?.()
-    if (stopped || !existsSync(runtime.gitLabDirectory())) {
+    if (stopped || !runtime.bots.enabled()) {
       return
     }
-    void import('./runtime')
-      .then(async (mod) => {
+    void access(runtime.gitLabDirectory())
+      .then(async () => {
         if (stopped || !runtime.bots.enabled()) {
+          return
+        }
+        const mod = await import('./runtime')
+        if (stopped) {
           return
         }
         const host = mod.gitLabHost(runtime)
@@ -24,7 +29,11 @@ export function bindGitLabAutomations(service: AutomationService, runtime: OrcaR
             .map((bot) => host.tick(bot.id))
         )
       })
-      .catch(() => console.warn('[gitlab] Unable to poll bot projects.'))
+      .catch((error: unknown) => {
+        if (!isDefinitiveAbsence(error)) {
+          console.warn('[gitlab] Unable to poll bot projects.')
+        }
+      })
   }
   const stop = service.stop.bind(service)
   service.stop = () => {

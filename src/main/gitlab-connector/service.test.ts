@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it, onTestFinished } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { GitLabHost } from './service'
 import { GitLabApi } from './api'
 import { processNext } from './poller'
@@ -36,7 +36,12 @@ async function setup(
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'gitlab-'))
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
-  const timestamp = new Date(Date.now() + 1000).toISOString()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const timestamp = '2026-01-01T00:00:01.000Z'
   const item = {
     iid: 1,
     project_id: 7,
@@ -394,21 +399,29 @@ it('does not override decisions changed while the model was running', async () =
   expect(s.notes).toHaveLength(0)
 })
 
-it('invalidates a pending result when paused even if the provider ignores cancellation', async () => {
-  const started = Promise.withResolvers<void>()
-  const finished = Promise.withResolvers<string>()
-  const s = await setup({ issues: true }, () => async () => {
-    started.resolve()
-    return finished.promise
-  })
-  const running = s.host.tick(botId)
-  await started.promise
-  await s.host.command({ action: 'pause', botId, expectedId: s.saved.id })
-  finished.resolve(triage)
-  await running
-  expect((await s.state())?.paused).toBe(true)
-  expect(s.notes).toHaveLength(0)
-})
+it.each(['pause', 'disconnect'] as const)(
+  'discards a pending Bot result after %s',
+  async (action) => {
+    const started = Promise.withResolvers<void>()
+    const finished = Promise.withResolvers<string>()
+    const s = await setup({ issues: true }, () => async () => {
+      started.resolve()
+      return finished.promise
+    })
+    const running = s.host.tick(botId)
+    await started.promise
+    await s.host.command({ action, botId, expectedId: s.saved.id })
+    finished.resolve(triage)
+    await running
+    const state = await s.state(s.restart())
+    if (action === 'pause') {
+      expect(state?.paused).toBe(true)
+    } else {
+      expect(state).toBeNull()
+    }
+    expect(s.notes).toHaveLength(0)
+  }
+)
 
 it('refuses publication if the private project becomes public during the run', async () => {
   const s = await setup({ issues: true, labels: ['bug'] }, () => async () => {

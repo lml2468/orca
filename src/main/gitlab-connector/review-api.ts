@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
-export const reviewOutcome = z.enum(['comment', 'approve', 'request_changes'])
+export const reviewOutcome = lazyZodSchema(() => z.enum(['comment', 'approve', 'request_changes']))
 export type GitLabReviewOutcome = z.infer<typeof reviewOutcome>
 
 export const reviewPosition = lazyZodSchema(() =>

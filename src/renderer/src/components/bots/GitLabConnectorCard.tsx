@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Button } from '@/components/ui/button'
-import { getIntlLocale } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { gitLabCommand } from '@/lib/bot-gitlab-state'
 import type { Bot } from '../../../../shared/bot-types'
 import type { GitLabBotView } from '../../../../shared/bots/gitlab-connector'
@@ -24,6 +23,7 @@ export function GitLabConnectorCard({
   title: BotConnectorTitle
 }) {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const confirm = useConfirmationDialog()
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,17 +45,15 @@ export function GitLabConnectorCard({
       return
     }
     setBusy(true)
-    try {
-      await gitLabCommand(bot, { botId: bot.id, action, expectedId: view.id })
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t('bots.gitLabHost.failed', 'Unable to connect to GitLab.')
-      )
-    } finally {
-      setBusy(false)
-    }
+    await gitLabCommand(bot, { botId: bot.id, action, expectedId: view.id })
+      .catch((error: unknown) => {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : t('bots.gitLabHost.failed', 'Unable to connect to GitLab.')
+        )
+      })
+      .finally(() => setBusy(false))
   }
   const states = {
     published: t('bots.gitLabHost.published', 'Published'),
@@ -108,7 +106,7 @@ export function GitLabConnectorCard({
             </p>
             <p className="text-muted-foreground">
               {t('bots.gitLabHost.last', 'Last sync {{time}} · Queued {{number}}', {
-                time: view.lastSync ? new Date(view.lastSync).toLocaleString(getIntlLocale()) : '—',
+                time: view.lastSync ? new Date(view.lastSync).toLocaleString(locale) : '—',
                 number: view.queued
               })}
             </p>
@@ -148,8 +146,7 @@ export function GitLabConnectorCard({
               <details className="py-1 text-xs" key={row.id}>
                 <summary className="cursor-pointer">
                   {row.kind === 'mr' ? '!' : '#'}
-                  {row.iid} · {states[row.state]} ·{' '}
-                  {new Date(row.at).toLocaleString(getIntlLocale())}
+                  {row.iid} · {states[row.state]} · {new Date(row.at).toLocaleString(locale)}
                 </summary>
                 <p className="mt-2 whitespace-pre-wrap break-words">{row.detail}</p>
               </details>

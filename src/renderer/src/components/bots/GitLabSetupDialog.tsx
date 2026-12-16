@@ -51,30 +51,30 @@ export default function GitLabSetupDialog({
     const get = (name: string) => String(data.get(name) ?? '').trim()
     setBusy(true)
     setError('')
-    try {
-      await gitLabCommand(bot, {
-        botId: bot.id,
-        action: 'save',
-        baseUrl: get('url'),
-        token: get('token'),
-        project: get('project'),
-        expectedId: view?.id ?? null,
-        settings: {
-          issues,
-          reviews,
-          publish,
-          labels: issues ? words(get('labels')) : [],
-          targets: reviews ? words(get('targets')) : []
-        }
+    await gitLabCommand(bot, {
+      botId: bot.id,
+      action: 'save',
+      baseUrl: get('url'),
+      token: get('token'),
+      project: get('project'),
+      expectedId: view?.id ?? null,
+      settings: {
+        issues,
+        reviews,
+        publish,
+        labels: issues ? words(get('labels')) : [],
+        targets: reviews ? words(get('targets')) : []
+      }
+    })
+      .then(close)
+      .catch((error: unknown) => {
+        setError(
+          error instanceof Error
+            ? error.message
+            : t('bots.gitLabHost.failed', 'Unable to connect to GitLab.')
+        )
       })
-      close()
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : t('bots.gitLabHost.failed', 'Unable to connect to GitLab.')
-      )
-    } finally {
-      setBusy(false)
-    }
+      .finally(() => setBusy(false))
   }
   return (
     <Dialog

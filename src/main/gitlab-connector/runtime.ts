@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botTurns, runtimeBotAutomationSessions } from '../bots/bot-automation-sessions'
 import { watchBotTurnEnds } from '../bots/bot-run-turn-watch'
@@ -7,7 +8,8 @@ import { startWithinLimit, watchBackgroundRun, awaitRunEnd } from '../bots/bot-b
 import { systemBackgroundRunPower } from '../bots/bot-background-run-power'
 import { gitLabHosts as hosts } from './registry'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { prependOrcaCliDirToChildPath } from '../cli/launchers/orca-cli-child-path'
+import { DEV_COMMAND_NAME } from '../cli/installation/cli-install-constants'
+import { getBundledLauncherPath } from '../cli/packaged-assets/bundled-cli-launcher-path'
 import { withGitLabTask } from './task-channel'
 import { GitLabError } from './api'
 import { GitLabHost, type GitLabHostDeps } from './service'
@@ -32,14 +34,16 @@ function run(runtime: OrcaRuntimeService): GitLabHostDeps['run'] {
       const runId = randomUUID()
       const sessionId = GITLAB_SESSION_PREFIX + runId
       const app = getAppEnvironment()
-      const command = prependOrcaCliDirToChildPath(
-        {},
-        {
-          isPackaged: app.isPackaged(),
-          userDataPath: app.getPath('userData'),
-          resourcesPath: process.resourcesPath
-        }
-      )
+      const command =
+        app.getCliLauncherPath?.() ??
+        (app.isPackaged()
+          ? getBundledLauncherPath(process.platform, process.resourcesPath)
+          : join(
+              app.getPath('userData'),
+              'cli',
+              'bin',
+              process.platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME
+            ))
       if (!command) {
         throw new GitLabError('The local Orca CLI is unavailable in the bot execution environment.')
       }
