@@ -25,11 +25,13 @@ export function assertLookAroundMayCall(
       ? params.callerSessionId
       : undefined
   for (const id of [sessionId, caller]) {
-    if (
-      typeof id === 'string' &&
-      id &&
-      (isGitLabSession(id) || runtime.lookAround?.botOfTidyUp(id))
-    ) {
+    if (typeof id !== 'string' || !id) {
+      continue
+    }
+    if (isGitLabSession(id)) {
+      throw new InvalidArgumentError('GitLab automation calls local glab directly.')
+    }
+    if (runtime.lookAround?.botOfTidyUp(id)) {
       throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
     }
   }

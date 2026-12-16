@@ -13,9 +13,7 @@ const view: GitLabBotView = {
   settings: {
     issues: true,
     reviews: true,
-    targets: ['main', 'release/*'],
-    labels: ['bug', 'auth'],
-    publish: false
+    targets: ['main', 'release/*']
   },
   paused: false,
   lastSync: 1797264000000,
@@ -24,12 +22,12 @@ const view: GitLabBotView = {
   queued: 1,
   history: [
     {
-      id: 'preview-42',
+      id: 'delivery-42',
       at: 1797264000000,
       iid: 42,
       kind: 'mr',
-      state: 'preview',
-      detail: 'Recheck session expiry on retry.'
+      state: 'delivered',
+      detail: 'The Bot session accepted the GitLab event.'
     }
   ]
 }

@@ -44,7 +44,6 @@ export default function GitLabSetupDialog({
   const [error, setError] = useState('')
   const [issues, setIssues] = useState(view?.settings.issues ?? true)
   const [reviews, setReviews] = useState(view?.settings.reviews ?? true)
-  const [publish, setPublish] = useState(view?.settings.publish ?? false)
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
@@ -61,8 +60,6 @@ export default function GitLabSetupDialog({
       settings: {
         issues,
         reviews,
-        publish,
-        labels: issues ? words(get('labels')) : [],
         targets: reviews ? words(get('targets')) : []
       }
     })
@@ -90,13 +87,13 @@ export default function GitLabSetupDialog({
           <BotAppBrandLogo app={GITLAB_CONNECTOR} size="lg" />
           <DialogTitle>
             {view
-              ? t('bots.gitLabHost.edit', 'GitLab automations')
+              ? t('bots.gitLabHost.edit', 'GitLab event delivery')
               : t('bots.gitLabHost.connect', 'Connect GitLab Self-Managed')}
           </DialogTitle>
           <DialogDescription>
             {t(
               'bots.gitLabHost.setup',
-              '{{bot}} checks a private project every minute. New issues and merge request diffs go to its model without a mention.',
+              'The Host polls a private project every minute and delivers matching events to {{bot}}.',
               { bot: bot.name }
             )}
           </DialogDescription>
@@ -143,34 +140,18 @@ export default function GitLabSetupDialog({
                 }
               />
               <p className="text-xs text-muted-foreground">
-                {t(
-                  'bots.gitLabHost.tokenHint',
-                  'Use a read_api project token for polling. Set up glab on the Bot’s execution host for analysis and publishing.'
-                )}
+                {t('bots.gitLabHost.tokenHint', 'Use a project access token with read_api.')}
               </p>
             </div>
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor={`${id}issues`}>
-                {t('bots.gitLabHost.issues', 'Triage new issues')}
+                {t('bots.gitLabHost.issues', 'Deliver new issues')}
               </Label>
               <Switch id={`${id}issues`} checked={issues} onCheckedChange={setIssues} />
             </div>
-            {issues && (
-              <div className="space-y-1">
-                <Label htmlFor={`${id}labels`}>
-                  {t('bots.gitLabHost.labels', 'Allowed labels (optional)')}
-                </Label>
-                <Input
-                  name="labels"
-                  id={`${id}labels`}
-                  defaultValue={view?.settings.labels.join(', ')}
-                  placeholder={t('bots.gitLabHost.labelExamples', 'bug, feature, needs-info')}
-                />
-              </div>
-            )}
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor={`${id}reviews`}>
-                {t('bots.gitLabHost.reviews', 'Review ready merge requests and new commits')}
+                {t('bots.gitLabHost.reviews', 'Deliver ready merge requests and new commits')}
               </Label>
               <Switch id={`${id}reviews`} checked={reviews} onCheckedChange={setReviews} />
             </div>
@@ -187,23 +168,6 @@ export default function GitLabSetupDialog({
                 />
               </div>
             )}
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor={`${id}publish`}>
-                {t('bots.gitLabHost.publish', 'Publish automatically')}
-              </Label>
-              <Switch id={`${id}publish`} checked={publish} onCheckedChange={setPublish} />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {publish
-                ? t(
-                    'bots.gitLabHost.live',
-                    'The project bot can post issue notes, add allowed labels and update its MR review. It cannot approve or merge.'
-                  )
-                : t(
-                    'bots.gitLabHost.previewHint',
-                    'Preview only. Results stay in Orca. Enabling publishing later applies to future changes.'
-                  )}
-            </p>
             {error && (
               <p role="alert" className="break-words text-sm text-destructive">
                 {error}
@@ -218,9 +182,7 @@ export default function GitLabSetupDialog({
           <Button type="submit" form={id} disabled={busy || (!issues && !reviews)}>
             {busy
               ? t('bots.gitLabHost.checking', 'Checking…')
-              : publish
-                ? t('bots.gitLabHost.enable', 'Save and publish')
-                : t('bots.gitLabHost.start', 'Save in preview mode')}
+              : t('bots.gitLabHost.start', 'Save connection')}
           </Button>
         </DialogFooter>
       </DialogContent>

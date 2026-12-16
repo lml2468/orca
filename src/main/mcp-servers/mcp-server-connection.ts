@@ -62,10 +62,12 @@ function callerTarget(
     throw notForCaller('Only agents on this host connect to its MCP servers.')
   }
   const session = caller.callerSessionId
+  if (session && isGitLabSession(session)) {
+    throw notForCaller('GitLab automation calls local glab directly.')
+  }
   if (
     session &&
-    (isGitLabSession(session) ||
-      runtime.lookAround.botOfLook(session) !== null ||
+    (runtime.lookAround.botOfLook(session) !== null ||
       runtime.lookAround.botOfTidyUp(session) !== null)
   ) {
     throw notForCaller('A read-only session gets no MCP servers.')

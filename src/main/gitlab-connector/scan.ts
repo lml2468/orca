@@ -1,11 +1,17 @@
-import type { GitLabTask } from './state'
-import { commentVersion, issueComments } from './analysis'
-import { GitLabError } from './api'
-import { checkTarget, enqueue, type RunContext } from './poller'
+import { randomUUID } from 'node:crypto'
+import type { GitLabApi } from './api'
+import type { GitLabDelivery, GitLabTask } from './state'
+
+export function matchesTarget(target: string, targets: readonly string[]) {
+  return (
+    !targets.length ||
+    targets.some((t) => (t.endsWith('*') ? target.startsWith(t.slice(0, -1)) : t === target))
+  )
+}
 
 export async function scan(
   c: GitLabTask,
-  ctx: Pick<RunContext, 'api' | 'save' | 'current'>,
+  ctx: { api: GitLabApi; save: () => Promise<void>; current: () => void },
   until: number
 ) {
   const { api } = ctx
@@ -26,88 +32,74 @@ export async function scan(
     ? await api.mrs(p, full ? { scope: 'all', state: 'opened' } : window)
     : []
   ctx.current()
+  const pending = new Map<string, GitLabDelivery>()
+  for (const delivery of c.queue) {
+    if (delivery.kind === 'issue' ? c.settings.issues : c.settings.reviews) {
+      pending.set(`${delivery.kind}:${delivery.iid}`, delivery)
+    }
+  }
+
   for (const item of issues) {
+    const key = `issue:${item.iid}`
     if (
       item.project_id !== p ||
       item.confidential ||
-      item.author?.id === (c.writerId ?? c.userId) ||
+      item.author?.id === c.userId ||
       (item.issue_type && item.issue_type !== 'issue') ||
       item.state !== 'opened' ||
-      (Date.parse(item.created_at) < c.since && !c.issues[item.iid]) ||
-      (c.triaged[item.iid] && !c.issues[item.iid])
+      Date.parse(item.created_at) < c.since ||
+      c.deliveredIssues[item.iid]
     ) {
-      continue
-    }
-    enqueue(c, 'issue', item.iid)
-  }
-  if (c.settings.issues && c.cursor !== null) {
-    const due = Object.entries(c.issues)
-      .filter(
-        ([iid, issue]) =>
-          issue.waiting && !c.queue.some((j) => j.kind === 'issue' && j.iid === Number(iid))
-      )
-      .sort(([, a], [, b]) => (a.checkedAt ?? 0) - (b.checkedAt ?? 0))
-      .slice(0, 8)
-    for (const [iid, issue] of due) {
-      try {
-        const comments = issueComments(
-          await api.notes(p, 'issue', Number(iid)).list(),
-          c.writerId ?? c.userId
-        )
-        ctx.current()
-        issue.checkedAt = until
-        if (commentVersion(comments) !== issue.notes) {
-          enqueue(c, 'issue', Number(iid))
-        }
-      } catch (error) {
-        if (!(error instanceof GitLabError) || error.status !== 404) {
-          throw error
-        }
-        issue.waiting = false
-      }
+      pending.delete(key)
+    } else if (!pending.has(key)) {
+      pending.set(key, { id: randomUUID(), kind: 'issue', iid: item.iid, attempts: 0, retryAt: 0 })
     }
   }
+  const observedMRs = new Set<number>()
   for (const m of mrs) {
     if (m.project_id !== p) {
       continue
     }
-    const prev = c.reviews[m.iid]
-    const eligible = checkTarget(m, c)
+    observedMRs.add(m.iid)
+    const key = `mr:${m.iid}`
+    const prev = c.observedMRs[m.iid]
+    const eligible =
+      m.source_project_id === p &&
+      m.target_project_id === p &&
+      m.state === 'opened' &&
+      m.author?.id !== c.userId &&
+      !m.draft &&
+      matchesTarget(m.target_branch, c.settings.targets)
     const beforeActivation =
       (!prev || !c.cursor) &&
       Date.parse(m.created_at) < c.since &&
       Date.parse(m.updated_at) < c.since
-    c.reviews[m.iid] = {
-      ...prev,
-      updated: m.updated_at,
-      head: m.sha,
-      target: m.target_branch,
-      draft: !eligible
-    }
-    if (m.state !== 'opened') {
-      delete c.reviews[m.iid].findings
-    }
-    if (!eligible || beforeActivation) {
+    c.observedMRs[m.iid] = { head: m.sha, target: m.target_branch, draft: !eligible }
+    if (!eligible || !m.sha || beforeActivation) {
+      pending.delete(key)
       continue
     }
-    if (
-      !prev ||
-      prev.draft ||
-      prev.head !== m.sha ||
-      prev.target !== m.target_branch ||
-      (prev.done && prev.updated !== m.updated_at)
-    ) {
-      const pending = c.queue.find((j) => j.kind === 'mr' && j.iid === m.iid)
-      if (pending && (prev?.head !== m.sha || prev.target !== m.target_branch)) {
-        pending.retryAt = 0
-        pending.attempts = 0
-      }
-      enqueue(c, 'mr', m.iid)
+    if (!prev || prev.draft || prev.head !== m.sha || prev.target !== m.target_branch) {
+      pending.set(key, {
+        id: randomUUID(),
+        kind: 'mr',
+        iid: m.iid,
+        head: m.sha,
+        target: m.target_branch,
+        attempts: 0,
+        retryAt: 0
+      })
     }
   }
-  if (full) {
+  if (full && c.settings.reviews) {
+    for (const [key, delivery] of pending) {
+      if (delivery.kind === 'mr' && !observedMRs.has(delivery.iid)) {
+        pending.delete(key)
+      }
+    }
     c.lastFull = until
   }
+  c.queue = [...pending.values()]
   c.cursor = until
   c.error = null
   c.backoff = 0
