@@ -24,7 +24,8 @@ async function setup(deliver: GitLabHostDeps['deliver']) {
     created_at: timestamp,
     updated_at: timestamp
   }
-  const issue = { ...item, confidential: false, labels: [] as string[] }
+  const labels: string[] = []
+  const issue = { ...item, confidential: false, labels }
   const mr = {
     ...item,
     sha: sha('a'),
