@@ -1,3 +1,4 @@
+import { forgetGitLabBot, gitLabDirectory } from '../gitlab-connector/registry'
 import type { BotSessionHooks } from '../bots/bot-turn-ended'
 import { UNSET_BOT_SESSION_HOOKS } from '../bots/bot-session-hooks-unset'
 import { join } from 'node:path'
@@ -56,6 +57,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   serveOrcaProfile(profileId: string): void {
     this.servedOrcaProfileId = profileId
   }
+
+  readonly gitLabDirectory = () => gitLabDirectory(this.servedOrcaProfileId)
   /** The host's access-request store, once the desktop connector starts it; null on a host without one. */
   botAccessWatch: Pick<BotAccessRequestWatch, 'list' | 'answered' | 'cachedPendingCount'> | null =
     null
@@ -129,6 +132,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
     forgetBot: async (botId) => {
       const pendingPicks = this.botSharePicks()
       void pendingPicks.then((picks) => picks.forget(botId)).catch(() => undefined)
+      forgetGitLabBot(this, botId)
       this.lookAround.forget(botId)
       this.unsettledBotSessions.forget(botId)
       void this.botWork.forgetBot(botId)

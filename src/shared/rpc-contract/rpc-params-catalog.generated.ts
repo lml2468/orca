@@ -28,6 +28,7 @@ import {
   SharedBotsPhoneAnswerParams,
   SharedBotsPhoneProvisionParams
 } from '../bots/bot-share-phone'
+import { GitLabBotRequest } from '../bots/gitlab-connector'
 import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,
@@ -1526,6 +1527,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
   'bots.github.users': BotGitHubUsers,
+  'bots.gitlab.connector': GitLabBotRequest,
   'bots.googleSetup.answer': GoogleSetupAnswer,
   'bots.googleSetup.importHostKey': GoogleSetupImportHostKey,
   'bots.googleSetup.read': GoogleSetupRead,

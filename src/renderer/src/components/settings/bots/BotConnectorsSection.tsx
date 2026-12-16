@@ -19,6 +19,7 @@ import {
   BotComposioProblemRow
 } from '@/components/bots/composio/BotComposioAppRow'
 import { useWebhooksConnector } from '@/components/bots/webhooks/use-webhooks-connector'
+import { GitLabConnectorCard } from '../../bots/GitLabConnectorCard'
 import { OctoConnectorCard } from '@/components/bots/OctoConnectorCard'
 import { Button } from '@/components/ui/button'
 import { BotDiscordCard } from '@/components/bots/discord/BotDiscordCard'
@@ -72,6 +73,8 @@ function BotConnectorEntryCard({
       return <BotLinearCard bot={bot} linear={entry.linear} title={title} />
     case 'discord':
       return <BotDiscordCard bot={bot} server={entry.discord} title={title} />
+    case 'gitlab-connector':
+      return <GitLabConnectorCard bot={bot} view={entry.gitlab} title={title} />
     case 'octo': {
       const api = localOctoApi(bot)
       return api ? <OctoConnectorCard bot={bot} api={api} view={entry.octo} title={title} /> : null

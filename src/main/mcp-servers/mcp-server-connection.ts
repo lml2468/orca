@@ -10,6 +10,7 @@ import type { BotController } from '../bots/bot-controller'
 import { botHomeFolder } from '../bots/bot-home'
 import type { BotLookAroundStore } from '../bots/bot-look-around-store'
 import { botOfCaller, botOfToken } from '../bots/bot-of-caller'
+import { isGitLabSession } from '../gitlab-connector/session'
 import { resolveBotMcpWorkspaceKey } from '../bots/bot-project-session-context'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import type { Project, ProjectHostSetup } from '../../shared/project/project-types'
@@ -63,7 +64,8 @@ function callerTarget(
   const session = caller.callerSessionId
   if (
     session &&
-    (runtime.lookAround.botOfLook(session) !== null ||
+    (isGitLabSession(session) ||
+      runtime.lookAround.botOfLook(session) !== null ||
       runtime.lookAround.botOfTidyUp(session) !== null)
   ) {
     throw notForCaller('A read-only session gets no MCP servers.')

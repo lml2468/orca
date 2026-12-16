@@ -73,10 +73,7 @@ export const twoOfEach: Bot = {
 // Signed in to Vercel on Claude Code, then switched to Codex, whose CLI holds no sign-in for it.
 export const switchedToCodex: Bot = { ...base, id: 'bot-codex', agent: 'codex' }
 
-const notAnswered = async (): Promise<{ ok: false; error: string }> => ({
-  ok: false,
-  error: 'fixture'
-})
+const notAnswered = async () => ({ ok: false as const, error: 'fixture' })
 const neverReturns = (): Promise<never> => new Promise(() => {})
 
 export type StubOptions = {
@@ -214,6 +211,7 @@ export function stub(options: StubOptions): void {
   })
   Reflect.set(window.api, 'shell', { ...window.api.shell, openUrl: async () => undefined })
   const answers: Record<string, () => unknown> = {
+    'bots.gitlab.connector': () => ({ ok: true, value: null }),
     'google.status': () => ({
       client: null,
       accounts: [

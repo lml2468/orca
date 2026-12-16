@@ -1,6 +1,8 @@
 // The desktop's reads of a bot's connectors, as the shared list (src/shared/bots/bot-connector-entries). Settings
 // and the bot page's Connectors tab list these rows; Needs you and the tab count the ones that need the owner.
 import { useMemo } from 'react'
+import { useGitLabConnection } from '@/lib/bot-gitlab-state'
+import type { GitLabBotView } from '../../../../shared/bots/gitlab-connector'
 import { useBotOcto } from '@/lib/bot-octo-state'
 import type { OctoBindingView } from '../../../../shared/bots/octo-connector'
 import { useIMessageSupported } from './bot-connectors'
@@ -37,6 +39,13 @@ import { translate } from '@/i18n/i18n'
 
 export type BotConnectorEntry =
   | SharedEntry
+  | {
+      kind: 'gitlab-connector'
+      key: 'gitlab-connector'
+      title: SharedEntry['title']
+      needsOwner: boolean
+      gitlab: GitLabBotView
+    }
   | {
       kind: 'octo'
       key: 'octo'
@@ -86,6 +95,7 @@ export function useBotConnectorInventory(
   readOnly = false
 ): BotConnectorInventory {
   const octo = useBotOcto(readOnly ? null : bot)
+  const gitlab = useGitLabConnection(readOnly ? null : bot)
   const shown = bot !== null
   const slack = useBotSlack(bot)
   const hostId = bot?.hostId ?? ownBotHost().hostId
@@ -126,6 +136,15 @@ export function useBotConnectorInventory(
       { slack, linear, discord, telegram, lark, github, google, composio, tools },
       t
     )
+    if (gitlab && gitlab !== 'failed') {
+      entries.push({
+        kind: 'gitlab-connector',
+        key: 'gitlab-connector',
+        gitlab,
+        needsOwner: !!gitlab.error || gitlab.history[0]?.state === 'uncertain',
+        title: { service: 'GitLab', name: bot.name }
+      })
+    }
     if (typeof octo === 'string') {
       unresolved.push('octo')
     } else if (octo) {
@@ -149,6 +168,7 @@ export function useBotConnectorInventory(
     return { entries, unresolved, octoFailed: octo === 'failed' }
   }, [
     bot,
+    gitlab,
     octo,
     imessage,
     slack,

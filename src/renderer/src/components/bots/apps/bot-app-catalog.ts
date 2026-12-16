@@ -57,6 +57,7 @@ export type BotDirectApp = { category: BotAppCategory; composio?: readonly strin
 )
 
 export const DIRECT_APPS: readonly BotDirectApp[] = [
+  { route: 'connector', connector: 'gitlab-connector', category: 'coding' },
   { route: 'connector', connector: 'github', category: 'coding', composio: ['github'] },
   { route: 'connector', connector: 'slack', category: 'chat', composio: ['slack'] },
   { route: 'connector', connector: 'discord', category: 'chat', composio: ['discord'] },
@@ -87,6 +88,11 @@ export function directAppLine(app: BotDirectApp): string {
     return botMcpAppLine(app, translate)
   }
   switch (app.connector) {
+    case 'gitlab-connector':
+      return translate(
+        'bots.gitLabHost.description',
+        'Automatically triage issues and review merge requests'
+      )
     case 'github':
       return translate('bots.apps.line.github', 'Mentions and events on issues and PRs')
     case 'slack':

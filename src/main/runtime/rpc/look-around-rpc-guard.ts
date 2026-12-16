@@ -4,6 +4,7 @@ import {
   REPLY_ONLY_REFUSAL
 } from '../../bots/bot-look-around-policy'
 import type { BotLookAroundStore } from '../../bots/bot-look-around-store'
+import { isGitLabSession } from '../../gitlab-connector/session'
 import { InvalidArgumentError } from './core'
 
 /** An orchestration call from a look-around run may only read: no workers, runs or messages. A
@@ -24,7 +25,11 @@ export function assertLookAroundMayCall(
       ? params.callerSessionId
       : undefined
   for (const id of [sessionId, caller]) {
-    if (typeof id === 'string' && id && runtime.lookAround?.botOfTidyUp(id)) {
+    if (
+      typeof id === 'string' &&
+      id &&
+      (isGitLabSession(id) || runtime.lookAround?.botOfTidyUp(id))
+    ) {
       throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
     }
   }

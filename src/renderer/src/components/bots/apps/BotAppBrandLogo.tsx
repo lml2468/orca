@@ -71,6 +71,7 @@ const BRANDS: Readonly<Record<string, BotAppBrand>> = {
   neon: { logo: neonLogo },
   netlify: { logo: netlifyLogo, darkLogo: netlifyDarkLogo },
   gitlab: { logo: gitlabLogo },
+  'gitlab-connector': { logo: gitlabLogo },
   context7: { logo: context7Logo, whiteMark: true },
   atlassian: { logo: atlassianLogo },
   notion: { logo: notionLogo },
