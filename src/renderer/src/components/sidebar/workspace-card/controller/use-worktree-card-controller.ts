@@ -30,6 +30,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
   })
   const linked = useWorktreeCardLinkedDetails({
     worktree,
+    lineTask: props.lineTask,
     newCardStyle: foundation.newCardStyle,
     deleteState: foundation.deleteState,
     branch: review.branch,
@@ -129,8 +130,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     isDeleting: linked.isDeleting,
     isSshDisconnected: foundation.isSshDisconnected,
     updateWorktreeMeta: foundation.updateWorktreeMeta,
-    setWorkspaceUnreadByUser: foundation.setWorkspaceUnreadByUser,
-    openModal: foundation.openModal
+    setWorkspaceUnreadByUser: foundation.setWorkspaceUnreadByUser
   })
 
   // Why: delete is destructive, so it only appears while holding Option/Alt, not in the ordinary hover chrome.
@@ -146,6 +146,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     })
   const workspaceActions = useWorktreeCardWorkspaceActions({
     worktree,
+    compactLine,
     lineageChildCount: props.lineageChildCount,
     lineageCollapsed: props.lineageCollapsed,
     onLineageToggle: props.onLineageToggle,

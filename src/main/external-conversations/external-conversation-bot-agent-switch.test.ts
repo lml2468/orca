@@ -431,8 +431,9 @@ describe('connector thread agent switch on next inbound message', () => {
     await eventually(() => expect(h.rig.dispatch.mock.calls).toHaveLength(3))
     const secondCodex = h.rig.dispatch.mock.calls[2]!
     expect(dispatchedText(secondCodex)).toContain('Second concurrent ask')
+    await eventually(() => expect(h.link().agent).toBe('codex'))
     expect(await listDividers(h.rig)).toHaveLength(1)
-    expect(h.link().agent).toBe('codex')
+    expect(h.rig.dispatch.mock.calls).toHaveLength(3)
   })
 
   it('reads the bot agent after delivery awaits so a mid-delivery switch-back does not switch', async () => {

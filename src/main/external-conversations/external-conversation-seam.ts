@@ -5,12 +5,7 @@ import type {
 import type { SlackPlace } from '../../shared/connectors/slack-place'
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import { isBotAgent } from '../../shared/bot-types'
-import {
-  type ConversationChatHost,
-  chatTurnFacts,
-  runningTurnAnswerDeliveryId,
-  sessionProviderOf
-} from './external-conversation-chat'
+import * as chatHost from './external-conversation-chat'
 import { answerConversation } from './external-conversation-answer'
 import { botChatFor, reconcileBotChannelPermission } from './external-conversation-bots'
 import {
@@ -21,12 +16,11 @@ import {
 import { cancelConversation } from './external-conversation-cancel'
 import { resumeRefusal } from './external-conversation-resume'
 import { ConversationChain, type QueuedWork } from './external-conversation-chain'
-import { GoneChats } from './external-conversation-gone-chats'
+import { GoneChats, unlinkedOf } from './external-conversation-gone-chats'
 import type { ConversationEvents, ConversationWatchListener } from './external-conversation-events'
 import { WatchAudiences } from './external-conversation-watch-audiences'
 import { conversationOwnsTurn } from './external-conversation-chat-turns'
 import type { DeliveryReceipts } from './external-conversation-delivery-receipts'
-import { watchConversationEvents } from './external-conversation-event-watcher'
 import type {
   ExternalConversationHost,
   ExternalConversationSeamDeps
@@ -42,11 +36,7 @@ import {
   noteOpaqueSlackPlace,
   readSlackPlace
 } from './external-conversation-link-writes'
-import {
-  readConversationTurnAskerIds,
-  readRichConversationPrompt,
-  type RichPromptAnswer
-} from './external-conversation-rich-prompts'
+import * as prompts from './external-conversation-rich-prompts'
 import {
   conversationId,
   type ConnectorMessage,
@@ -58,6 +48,8 @@ import {
 } from './external-conversation-types'
 import { fetchAskerImages } from './connector-asker-images'
 import { recordAdmittedTurn, recordLastTurn } from './external-conversation-last-turn'
+import { createSeamEvents } from './external-conversation-seam-events'
+import { handleUnwatchedLocalTurnEnd } from './local-turn-reply-queue'
 export type { ExternalConversationSeamDeps } from './external-conversation-host'
 
 /** One enabled period: disabling settles queued work and aborts running work at its next boundary. */
@@ -85,9 +77,26 @@ export class ExternalConversationSeam {
         if (linkedTo === worktreeId && !findLink(this.deps.store, key)) {
           this.linked.delete(id)
           this.chain.cancel(id, 'agent_not_reachable')
+          this.deps.onUnlinked?.(unlinkedOf(key))
         }
       }
     })
+    if (deps.unwatchedChatHost) {
+      const { store, enqueueLocalTurnReply } = deps
+      this.chatDeliveries.followUnwatched(
+        deps.unwatchedChatHost,
+        enqueueLocalTurnReply
+          ? (news, origin) =>
+              handleUnwatchedLocalTurnEnd({
+                store,
+                news,
+                origin,
+                signal: this.abort.signal,
+                enqueueLocalTurnReply
+              })
+          : undefined
+      )
+    }
   }
 
   dispose(reason: 'connectors_disabled'): void {
@@ -109,7 +118,7 @@ export class ExternalConversationSeam {
     host: ExternalConversationHost,
     key: ConversationKey,
     promptId: string,
-    answer: string | ConnectorAnswer | RichPromptAnswer
+    answer: string | ConnectorAnswer | prompts.RichPromptAnswer
   ): Promise<Delivery> {
     return answerConversation(host, { ...this.deps, events: this.events }, key, {
       ...(typeof answer === 'string' ? { optionId: answer } : answer),
@@ -119,10 +128,10 @@ export class ExternalConversationSeam {
   }
 
   readPrompt = (host: ExternalConversationHost, key: ConversationKey, promptId: string) =>
-    readRichConversationPrompt(host, this.deps.store, key, promptId)
+    prompts.readRichConversationPrompt(host, this.deps.store, key, promptId)
 
   turnAskerIds = (host: ExternalConversationHost, key: ConversationKey): string[] =>
-    readConversationTurnAskerIds(host, this.deps.store, key)
+    prompts.readConversationTurnAskerIds(host, this.deps.store, key)
 
   /** Receipted like a send, so a retried delivery never cancels twice. */
   cancel(
@@ -146,7 +155,7 @@ export class ExternalConversationSeam {
 
   /** Whether the chat's running turn is its conversation's, so workers it starts report there too: a
    *  turn the owner typed that the Slack mirror posted to the thread is the thread's ask as well. */
-  conversationTurn(chats: ConversationChatHost | undefined, sessionId: string): boolean {
+  conversationTurn(chats: chatHost.ConversationChatHost | undefined, sessionId: string): boolean {
     const linked = findLinkForSession(this.deps.store, sessionId)
     return Boolean(
       linked &&
@@ -156,17 +165,14 @@ export class ExternalConversationSeam {
   }
 
   /** The single connector delivery the chat's running turn answers, if any. */
-  turnAnswerDeliveryId = (chats: ConversationChatHost | undefined, sessionId: string) =>
-    runningTurnAnswerDeliveryId(chats, sessionId, this.linkForSession(sessionId))
-
+  turnAnswerDeliveryId = (chats: chatHost.ConversationChatHost | undefined, sessionId: string) =>
+    chatHost.runningTurnAnswerDeliveryId(chats, sessionId, this.linkForSession(sessionId))
   linkForSession = (sessionId: string) => findLinkForSession(this.deps.store, sessionId)?.link
-
-  private turnFacts = (chats: ConversationChatHost | undefined) =>
-    chatTurnFacts(chats, this.deps.store, (id) => this.chatDeliveries.pending(id))
-
-  /** Null unless a watch runs (replies need the connector) and the chat is linked. */
+  private turnFacts = (chats: chatHost.ConversationChatHost | undefined) =>
+    chatHost.chatTurnFacts(chats, this.deps.store, (id) => this.chatDeliveries.pending(id))
   replyTarget = (paneKey: string): ReturnType<ConversationEvents['replyTarget']> =>
     this.events?.replyTarget(paneKey) ?? null
+  turnBusy = (paneKey: string): boolean => this.events?.turnBusy(paneKey) ?? false
 
   watchLocal = (
     host: ExternalConversationHost,
@@ -178,11 +184,11 @@ export class ExternalConversationSeam {
     if (this.abort.signal.aborted) {
       throw new Error('connectors_disabled')
     }
-    const events = (this.events ??= watchConversationEvents(
+    const events = (this.events ??= createSeamEvents(
       this.deps,
-      host,
       this.chatDeliveries,
-      this.turnFacts(host.chat),
+      this.abort.signal,
+      host,
       this.audiences.any
     ))
     this.chatDeliveries.stopFollowing()
@@ -201,34 +207,23 @@ export class ExternalConversationSeam {
     input: ConnectorStartInput
   ): Promise<ConversationStart> {
     const { agent, target, prompt, ...message } = input
-    const run = () =>
-      this.chain.enqueue(conversationId(key), async (signal) => {
+    const { store, receipts } = this.deps
+    const args = [agent, target, prompt]
+    const initial = await receipts.run(key, deliveryId, 'connector.start', args, () =>
+      this.chain.enqueue(conversationId(key), async (queued) => {
         if (!isBotAgent(agent)) {
           return refused('unsupported_agent')
         }
-        const deliverySignal = message.signal ? AbortSignal.any([signal, message.signal]) : signal
-        deliverySignal.throwIfAborted()
+        const signal = message.signal ? AbortSignal.any([queued, message.signal]) : queued
+        signal.throwIfAborted()
         const delivered = { ...message, text: prompt, deliveryId }
-        const chat = await botChatFor(
-          this.deps.store,
-          host.bots,
-          key,
-          target,
-          delivered,
-          deliverySignal
-        )
-        return 'outcome' in chat
-          ? chat
-          : this.deliverToChat(host, key, chat, delivered, deliverySignal).then((result) =>
-              this.goneChats.settle(key, result)
-            )
+        const chat = await botChatFor(store, host.bots, key, target, delivered, signal)
+        if ('outcome' in chat) {
+          return chat
+        }
+        const result = await this.deliverToChat(host, key, chat, delivered, signal)
+        return this.goneChats.settle(key, result)
       })
-    const initial = await this.deps.receipts.run(
-      key,
-      deliveryId,
-      'connector.start',
-      [agent, target, prompt],
-      run
     )
     return { conversation: key, initial }
   }
@@ -305,6 +300,7 @@ export class ExternalConversationSeam {
   private unlinked(dropped: LinkedConversation): void {
     this.linked.delete(conversationId(dropped.link))
     this.events?.unlinked(dropped)
+    this.deps.onUnlinked?.(unlinkedOf(dropped.link, dropped.link.bot))
     this.deps.onLinked?.()
   }
 
@@ -318,16 +314,12 @@ export class ExternalConversationSeam {
     this.linked.set(conversationId(key), { key, worktreeId: chat.worktreeId })
     await reconcileBotChannelPermission(this.deps.store, host, key, chat)
     // A bot's request (and any carried follow-ups) may list images; they go with its words.
-    const agent = sessionProviderOf(host.chat, chat.sessionId)
+    const agent = chatHost.sessionProviderOf(host.chat, chat.sessionId)
     const images =
       message.images ??
       (await fetchAskerImages(this.deps.askerImages, chat, key, message, signal, agent))
-    const delivered = await this.chatDeliveries.deliver(host.chat, key, chat, {
-      ...message,
-      signal,
-      ...(images.length > 0 ? { images } : {})
-    })
-    // Its outbox row may have committed even when the send was then rejected: watch from now on.
+    const payload = { ...message, signal, ...(images.length > 0 ? { images } : {}) }
+    const delivered = await this.chatDeliveries.deliver(host.chat, key, chat, payload)
     if (message.reply) {
       this.deps.replyAdmitted?.(chat.sessionId)
     }

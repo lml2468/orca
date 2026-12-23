@@ -1,5 +1,10 @@
-import { externalConversationTitle } from '../../shared/external-conversation-title'
 import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
+import { slackChannelPlaceOf } from '../../shared/connectors/slack-place'
+import type { ConversationEvents } from './external-conversation-events'
+import type { ExternalConversationSeamDeps } from './external-conversation-host'
+import { unlinkedByRelink } from './external-conversation-gone-chats'
+import { nameLinkedPlace } from './external-conversation-place'
+import { externalConversationTitle } from '../../shared/external-conversation-title'
 import type {
   ExternalConversationLink,
   SlackPlace
@@ -9,13 +14,9 @@ import {
   parseSlackPlace,
   slackPlaceOfConversation
 } from '../../shared/connectors/slack-mirror-state'
-import { slackChannelPlaceOf } from '../../shared/connectors/slack-place'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { AgentPaneWorkspace } from '../agent-hooks/observations/agent-transition-detector'
 import { chatLink, type LinkableChat } from './external-conversation-chat-delivery'
-import type { ConversationEvents } from './external-conversation-events'
-import type { ExternalConversationSeamDeps } from './external-conversation-host'
-import { nameLinkedPlace } from './external-conversation-place'
 import {
   findLink,
   findLinkForPane,
@@ -271,19 +272,19 @@ export function linkConversationChat(
   asker?: ConnectorAsker
 ): void {
   const fresh = findLink(deps.store, key) === null
+  const dropped = unlinkedByRelink(deps.store, key, chat)
   const written = writeChatLink(deps.store, key, chat, text)
+  dropped.forEach((d) => deps.onUnlinked?.(d))
   const linked = (asker && deps.slackMirror?.()?.opened(written, asker, fresh)) || written
+  const kept = !linked ? findLink(deps.store, key) : null
   if (linked) {
     events?.linked(linked, deps.actsForOf?.(chat.sessionId))
     deps.onLinked?.()
-  } else {
-    const kept = findLink(deps.store, key)
-    if (kept) {
-      events?.delivered(kept.link)
-    }
+  } else if (kept) {
+    events?.delivered(kept.link)
   }
   const place = asker?.place ?? slackChannelPlaceOf(key, chat.slackPlace)
   if (place && chat.bot) {
-    void nameLinkedPlace(deps, key, chat.bot.botId, place, signal)
+    void nameLinkedPlace(deps, key, chat.bot.botId, place, signal, asker)
   }
 }
